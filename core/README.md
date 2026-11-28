@@ -96,9 +96,9 @@ npm run pack:core      # 生成后打成 core/marketlens-core-<版本>.tgz
 打出的 `.tgz` 挂到 GitHub Release（标签 `core-v<版本>`），用它的程序在 `package.json` 里写那个地址：
 
 ```json
-"dependencies": { "marketlens-core": "https://github.com/RedCarpG/marketlens-trading-analysis/releases/download/core-v0.3.0/marketlens-core-0.3.0.tgz" }
+"dependencies": { "marketlens-core": "https://github.com/RedCarpG/marketlens-trading-analysis/releases/download/core-v0.3.1/marketlens-core-0.3.1.tgz" }
 ```
 
-开发时也可以直接指向本机的文件：`"marketlens-core": "file:X:/Project/MarketLens/core/marketlens-core-0.3.0.tgz"`。
+开发时也可以直接指向本机的文件：`"marketlens-core": "file:X:/Project/MarketLens/core/marketlens-core-0.3.1.tgz"`。
 
-版本：0.1.0（2026-11-26）计算；0.2.0（2026-11-27）加取数入口 `marketlens-core/data`；0.3.0（2026-11-27）加情境的计算（相关品种、期货持仓）、CFTC 取数、新闻去噪。0.2.0 的接口都没动，照旧能用。
+版本：0.1.0（2026-11-26）计算；0.2.0（2026-11-27）加取数入口 `marketlens-core/data`；0.3.0（2026-11-27）加情境的计算（相关品种、期货持仓）、CFTC 取数、新闻去噪。0.2.0 的接口都没动，照旧能用。0.3.1（2026-11-28）只修 `relText`：名字以数字、字母开头或结尾时和中文之间空一格（「标普 500 多半反着走」），接口不变。

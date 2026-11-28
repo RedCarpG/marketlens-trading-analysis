@@ -184,6 +184,9 @@ const relChg = (v, unit) =>
     : unit == 'bp'
       ? `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} 基点`
       : `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(2)}%`;
+/* 中文和英文、数字直接挨着时中间空一格：名字以数字、字母开头或结尾时（「标普 500」「BTC」），
+   拼出来是「标普 500多半反着走」「和BTC看不出」，读着连在一起 */
+const relGap = s => s.replace(/([\u4e00-\u9fff])([A-Za-z0-9])/g, '$1 $2').replace(/([A-Za-z0-9])([\u4e00-\u9fff])/g, '$1 $2');
 /* 写成一句：最近 N 个交易日，谁和它多半同向、谁多半反着走、谁看不出明显关系。rows：[{ name, n, r, rel, nL, relL }]（没算出相关的不提）。
    近的看不出、放长了看得出的单说一句（“放到 60 个交易日里偏同向”）。name 是被比的那个品种念出来的名字。一条都没有时返回空串 */
 function relText(rows, name) {
@@ -199,7 +202,7 @@ function relText(rows, name) {
   if (opp.length) parts.push(`${opp.join('、')}和${name}多半反着走`);
   for (const x of far) parts.push(`${x.name}近的看不出，放到 ${x.nL} 个交易日里偏${x.relL > 0 ? '同向' : '反向'}`);
   if (none.length) parts.push(`${none.join('、')}和${name}看不出明显关系`);
-  return `最近 ${Math.min(...ok.map(x => x.n))} 个交易日：${parts.join('；')}。`;
+  return relGap(`最近 ${Math.min(...ok.map(x => x.n))} 个交易日：${parts.join('；')}。`);
 }
 
 /* ===== 期货持仓（CFTC 每周报告）=====
