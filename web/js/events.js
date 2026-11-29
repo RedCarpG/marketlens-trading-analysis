@@ -276,6 +276,8 @@ function evMarks() {
         top,
         fut,
         pin,
+        /* 周线、月线上一根K线就是一周 / 一个月，后面几次 FOMC 的标签挨在一起互相压着：只给最近的一个写标签，其余只画线（悬停那条线照样有卡片） */
+        nolab: fut && !pin && (tf == '1w' || tf == '1M'),
         row: i % 2,
         text: ns.slice(0, 3).join('·') + (ns.length > 3 ? '…' : '') + (fut ? ' ' + when : ''),
       },

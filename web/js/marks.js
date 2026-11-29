@@ -341,7 +341,7 @@ function regOverlays() {
         : { style: 'dashed', dashedValue: e.fut ? [4, 4] : [1.5, 3], size: 1, color: e.color + '99' },
       ignoreEvent: true,
     });
-    if (!barSpace || barSpace.gapBar >= (e.top ? 1 : 3)) label(x, 'center', e.text);
+    if (!e.nolab && (!barSpace || barSpace.gapBar >= (e.top ? 1 : 3))) label(x, 'center', e.text);
     return fg;
   });
   /* 交易时段底色：整个图只有这一个图形，extendData.segs 是按“同一天同一时段”分好的K线下标范围（core/context.js 的 sessBands），
