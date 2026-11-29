@@ -1,11 +1,12 @@
 /* 黄金大事记（数据）：近 5 年周线、月线级别转折附近的大事。页面在图上转折处画标记、事件页列清单时用（web/js/chron.js）。
    每条：d 日期（UTC，YYYY-MM-DD），e 结束日期（一段时间才有），t 一行标题，s 当时的说法（不超过 40 字），
-   src 来源 [{ n 名字, u 链接 }]（优先一手：美联储、FDIC、白宫、世界黄金协会；其次是转载路透 / 彭博 / 美联社的报道）。
+   src 来源 [{ n 名字, u 链接 }]（优先一手：美联储、FDIC、白宫、世界黄金协会；其次是转载路透 / 彭博的报道）。
    写法：只写当时发生了什么、当时的报道怎么说；不写“因为”“导致”“所以涨 / 跌”。这些不是原因，也不能用来猜下一次。
-   核对方式（checked 那天，如实写）：每条的日期和事实都用网页搜索核对过，来源链接是搜索结果里给出的地址；
-   做这份清单的云端环境打不开这些网站，所以链接本身没有逐个点开看过（SPEC 3.3.21）。本机联网时可以跑
-   CHRON_LINKS=1 node --test tests/chron.test.js 逐个请求一遍。
-   加条目的规矩：先查到当时的报道或官方公告再写，查不到的不收；价格写明是盘中还是收盘、现货还是期货，各家数字不一致的不写具体数。 */
+   核对到什么程度（checked 那天，如实写）：这里列的每个来源链接都请求到了 200、读过正文；标题和说法里的每个数字都在其中某一页上找得到。
+   第一版有 14 个链接被对方挡住（CNBC、彭博、Mining Weekly、Investing.com、Gulf Business、Virginia Business、Axios、Dawn、ABC News），
+   没法读，都拿掉了，换成打得开的；和页面对不上的说法改成了页面上写的（改了哪些见 SPEC 3.3.21）。
+   再查一遍：CHRON_LINKS=1 node --test tests/chron.test.js（逐个请求；被网站挡住的 401 / 403 和真打不开的分开列）。
+   加条目的规矩：先打开当时的报道或官方公告再写，打不开的不收；数字照页面写，写明盘中还是收盘、现货还是期货。 */
 const CHRON = {
   gold: {
     name: '黄金大事记',
@@ -15,37 +16,42 @@ const CHRON = {
       {
         d: '2022-02-24',
         t: '俄罗斯全面进攻乌克兰',
-        s: '当天金价盘中涨超 3%，到 2020 年 9 月以来最高，收盘回落。',
+        s: '盘中最多涨 3.4% 到 1974.34 美元，2020 年 9 月以来最高。',
         src: [
           {
-            n: 'CNBC（路透）',
-            u: 'https://www.cnbc.com/2022/02/24/russia-invades-ukraine-gold-jumps-to-highest-in-more-than-a-year.html',
+            n: 'Business Standard（路透）',
+            u: 'https://www.business-standard.com/article/international/gold-prices-jump-over-2-as-russian-troops-attack-ukraine-122022400396_1.html',
           },
           {
-            n: 'Mining Weekly（路透）',
-            u: 'https://www.miningweekly.com/article/gold-soars-over-2-as-russia-attacks-ukraine-2022-02-24',
+            n: 'Business Standard',
+            u: 'https://www.business-standard.com/article/international/gold-glitters-at-highest-since-2020-amid-russia-ukraine-crisis-122022500067_1.html',
           },
         ],
       },
       {
         d: '2022-03-08',
         t: '金价逼近 2020 年的历史高点',
-        s: '路透标题：乌克兰和通胀风险升温，黄金奔向历史高点。',
+        s: '现货金涨 3.5% 到 2068.07，逼近 2020 年高点 2072.50。',
         src: [
-          { n: 'CNBC（路透）', u: 'https://www.cnbc.com/2022/03/08/gold-markets-dollar-russia-ukraine.html' },
           {
-            n: 'Investing.com（路透）',
-            u: 'https://investing.com/news/economic-indicators/gold-heads-for-record-peak-as-ukraine-inflation-risks-mount-2780380',
+            n: 'Mining.com',
+            u: 'https://www.mining.com/?p=1085292',
           },
         ],
       },
       {
         d: '2022-03-16',
         t: '美联储开始加息（到 0.25%–0.5%）',
-        s: '这一轮加息的第一次；预测中位数指向年底 1.9%。',
+        s: '预测中位数：年底利率 1.9%，上一次（12 月）的预测是 0.9%。',
         src: [
-          { n: '美联储声明', u: 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20220316a.htm' },
-          { n: '美联储预测', u: 'https://www.federalreserve.gov/monetarypolicy/fomcprojtable20220316.htm' },
+          {
+            n: '美联储声明',
+            u: 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20220316a.htm',
+          },
+          {
+            n: '美联储预测',
+            u: 'https://www.federalreserve.gov/monetarypolicy/fomcprojtable20220316.htm',
+          },
         ],
       },
       {
@@ -62,7 +68,7 @@ const CHRON = {
       {
         d: '2022-11-10',
         t: '美国 10 月 CPI 同比 7.7%，低于预期的 7.9%',
-        s: '当天金价涨 2% 上下，美元指数和美债收益率大跌。',
+        s: '期金当天涨 38.60 美元到 1737.90；美元指数和美债收益率大跌。',
         src: [
           {
             n: 'Kitco',
@@ -83,10 +89,6 @@ const CHRON = {
             n: '世界黄金协会',
             u: 'https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2022/central-banks',
           },
-          {
-            n: '世界黄金协会新闻稿',
-            u: 'https://www.gold.org/news-and-events/press-releases/annual-gold-demand-soars-new-decade-high-2022',
-          },
         ],
       },
       {
@@ -94,8 +96,14 @@ const CHRON = {
         t: '硅谷银行被关闭，FDIC 接管',
         s: 'FDIC 公告：总资产约 2090 亿美元；三天后宣布保护全部存款。',
         src: [
-          { n: 'FDIC 公告', u: 'https://www.fdic.gov/news/press-releases/2023/pr23016.html' },
-          { n: 'FDIC 公告（3 月 13 日）', u: 'https://www.fdic.gov/news/press-releases/2023/pr23019.html' },
+          {
+            n: 'FDIC 公告',
+            u: 'https://www.fdic.gov/news/press-releases/2023/pr23016.html',
+          },
+          {
+            n: 'FDIC 公告（3 月 13 日）',
+            u: 'https://www.fdic.gov/news/press-releases/2023/pr23019.html',
+          },
         ],
       },
       {
@@ -118,29 +126,35 @@ const CHRON = {
         t: '美联储加息到 5.25%–5.5%',
         s: '此后利率一直停在这里，到 2024 年 9 月才动。',
         src: [
-          { n: '美联储声明', u: 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20230726a.htm' },
-          { n: '美联储 2023 年报', u: 'https://www.federalreserve.gov/publications/2023-ar-monetary-policy.htm' },
+          {
+            n: '美联储声明',
+            u: 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20230726a.htm',
+          },
+          {
+            n: '美联储 2023 年报',
+            u: 'https://www.federalreserve.gov/publications/2023-ar-monetary-policy.htm',
+          },
         ],
       },
       {
         d: '2023-10-07',
         t: '哈马斯袭击以色列',
-        s: '前一天金价在七个月低点 1809.50 美元；9 日周一涨超 1%。',
+        s: '袭击前金价在七个月低点附近；到 10 月 18 日涨了约 6%。',
         src: [
           {
-            n: 'CNBC（路透）',
-            u: 'https://www.cnbc.com/2023/10/31/gold-on-track-for-biggest-monthly-rise-in-11-on-safe-haven-flows.html',
+            n: 'InvestmentNews（彭博）',
+            u: 'https://www.investmentnews.com/ria-news/gold-at-four-week-high-as-investors-seek-havens/244617',
           },
           {
-            n: 'Gulf Business（路透）',
-            u: 'https://gulfbusiness.com/en/2023/world/gold-soars-investors-bolt-safety-israel-palestine',
+            n: 'Mining.com（彭博）',
+            u: 'https://www.mining.com/web/gold-price-jumps-past-2000-as-israel-hamas-clash-raises-haven-allure/',
           },
         ],
       },
       {
         d: '2023-12-04',
-        t: '金价盘中创历史新高（约 2135 美元），当天回落',
-        s: '彭博：亚洲时段急涨 3% 以上，纽约时段回落 2% 以上。',
+        t: '金价盘中创历史新高（2135.39 美元），当天回落',
+        s: '彭博：亚洲时段急涨 3% 以上，纽约午间已回落 2.2%。',
         src: [
           {
             n: 'Mining.com（彭博）',
@@ -155,15 +169,21 @@ const CHRON = {
       {
         d: '2023-12-13',
         t: '美联储按兵不动，预测指向 2024 年降息',
-        s: '预测中位数：2024 年底 4.6%，相当于降三次。',
+        s: '利率不变；预测中位数 2024 年底 4.6%，9 月时的预测是 5.1%。',
         src: [
-          { n: '美联储预测公告', u: 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20231213b.htm' },
-          { n: '美联储预测', u: 'https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20231213.htm' },
+          {
+            n: '美联储声明',
+            u: 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20231213a.htm',
+          },
+          {
+            n: '美联储预测',
+            u: 'https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20231213.htm',
+          },
         ],
       },
       {
         d: '2024-04-12',
-        t: '金价盘中到 2431 美元的新高',
+        t: '金价盘中到 2431.29 美元的新高',
         s: '路透：中东紧张推升避险买盘；伊朗次日夜间袭击以色列。',
         src: [
           {
@@ -171,20 +191,16 @@ const CHRON = {
             u: 'https://www.kitco.com/news/off-the-wire/2024-04-12/gold-races-past-2400oz-middle-east-tensions-spur-safe-haven-rush',
           },
           {
-            n: 'CNBC（路透）',
-            u: 'https://www.cnbc.com/2024/04/15/gold-firms-as-middle-east-conflict-buoys-safe-haven-appeal.html',
+            n: 'Business Standard（路透）',
+            u: 'https://www.business-standard.com/markets/commodities/gold-consolidates-after-hitting-record-high-on-west-asia-tensions-124041500584_1.html',
           },
         ],
       },
       {
         d: '2024-06-07',
         t: '中国央行 5 月没有增持黄金，结束连续 18 个月买入',
-        s: '同一天美国非农强于预期；金价当天跌了 2% 到 3% 多。',
+        s: '路透：金价当天跌近 2%；美国非农在当天稍后公布。',
         src: [
-          {
-            n: '彭博',
-            u: 'https://www.bloomberg.com/news/articles/2024-06-07/gold-slumps-as-china-s-central-bank-halts-18-month-buying-spree',
-          },
           {
             n: 'Kitco（路透）',
             u: 'https://www.kitco.com/news/off-the-wire/2024-06-07/gold-prices-dip-china-central-bank-holds-buying',
@@ -194,58 +210,59 @@ const CHRON = {
       {
         d: '2024-09-18',
         t: '美联储降息 50 个基点（到 4.75%–5%）',
-        s: '这一轮降息的第一次；鲍曼反对，主张只降 25 个基点。',
+        s: '鲍曼反对，主张只降 25 个基点（到 5%–5.25%）。',
         src: [
-          { n: '美联储声明', u: 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20240918a.htm' },
-          { n: '鲍曼的声明', u: 'https://www.federalreserve.gov/newsevents/speech/bowman20240920a.htm' },
+          {
+            n: '美联储声明',
+            u: 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20240918a.htm',
+          },
+          {
+            n: '鲍曼的声明',
+            u: 'https://www.federalreserve.gov/newsevents/speech/bowman20240920a.htm',
+          },
         ],
       },
       {
         d: '2024-10-31',
         e: '2024-11-06',
-        t: '金价创 2790 美元新高，美国大选后回落',
+        t: '金价创 2790.15 美元新高，美国大选后回落',
         s: '路透 11 月 6 日：特朗普胜选，美元到四个月高点，金价回落。',
         src: [
           {
             n: 'Kitco（路透）',
             u: 'https://www.kitco.com/news/off-the-wire/2024-11-06/gold-retreats-dollar-surges-trump-victory-eyes-fed',
           },
-          {
-            n: 'ABC News（美联社）',
-            u: 'https://abcnews.go.com/US/wireStory/gold-suddenly-glittery-after-trumps-white-house-victory-115856141',
-          },
         ],
       },
       {
         d: '2025-03-14',
         t: '现货金第一次站上 3000 美元',
-        s: '路透：关税战带来的不确定里，资金涌入避险资产。',
+        s: '路透：关税战带来的不确定里，资金涌入避险资产；盘中最高 3004.86。',
         src: [
           {
             n: 'Kitco（路透）',
             u: 'https://www.kitco.com/news/off-the-wire/2025-03-14/gold-pops-above-3000oz-first-time-historic-safe-haven-rally',
-          },
-          {
-            n: '彭博',
-            u: 'https://www.bloomberg.com/news/articles/2025-03-14/gold-breaks-through-3-000-as-trump-turbocharges-record-rally',
           },
         ],
       },
       {
         d: '2025-04-02',
         t: '美国宣布“对等关税”',
-        s: '第 14257 号行政令：对所有贸易伙伴的进口加征关税。',
+        s: '第 14257 号行政令：对所有贸易伙伴的进口加征关税，10% 起。',
         src: [
           {
             n: '白宫',
             u: 'https://www.whitehouse.gov/presidential-actions/2025/04/regulating-imports-with-a-reciprocal-tariff-to-rectify-trade-practices-that-contribute-to-large-and-persistent-annual-united-states-goods-trade-deficits/',
           },
-          { n: '联邦公报', u: 'https://www.govinfo.gov/content/pkg/FR-2025-04-07/html/2025-06063.htm' },
+          {
+            n: '联邦公报',
+            u: 'https://www.govinfo.gov/content/pkg/FR-2025-04-07/html/2025-06063.htm',
+          },
         ],
       },
       {
         d: '2025-04-22',
-        t: '金价盘中触及 3500 美元后回落',
+        t: '金价盘中触及 3500.05 美元后回落',
         s: '路透：特朗普抨击鲍威尔引发避险；次日他改口，金价再跌。',
         src: [
           {
@@ -261,13 +278,16 @@ const CHRON = {
       {
         d: '2025-05-12',
         t: '中美日内瓦会谈后宣布互降关税 90 天',
-        s: '路透：金价当天跌约 3%，到一周多以来最低。',
+        s: '路透：现货金跌 3.1% 到 3223.57 美元，5 月 1 日以来最低。',
         src: [
           {
             n: 'Kitco（路透）',
             u: 'https://www.kitco.com/news/off-the-wire/2025-05-12/gold-slides-3-us-china-agree-slash-reciprocal-tariffs',
           },
-          { n: 'Mining.com', u: 'https://www.mining.com/gold-price-plummets-nearly-3-on-us-china-trade-truce/' },
+          {
+            n: 'Mining.com',
+            u: 'https://www.mining.com/gold-price-plummets-nearly-3-on-us-china-trade-truce/',
+          },
         ],
       },
       {
@@ -302,10 +322,9 @@ const CHRON = {
       },
       {
         d: '2025-10-21',
-        t: '金价单日跌 5% 以上，前一天刚创约 4381 美元的新高',
-        s: '各家说法不一：五年来、2013 年以来或 2011 年以来最大单日跌幅。',
+        t: '金价单日跌 5% 以上，前一天刚创 4381.21 美元的新高',
+        s: '现货跌 5.5%，期货跌 5.7%，后者是 2013 年 6 月以来最大。',
         src: [
-          { n: 'Virginia Business（美联社）', u: 'https://virginiabusiness.com/gold-prices-drop-after-record-high/' },
           {
             n: 'InvestmentNews（彭博）',
             u: 'https://www.investmentnews.com/alternatives/gold-silver-post-steepest-declines-in-years-as-rally-stalls/262658',
@@ -318,26 +337,21 @@ const CHRON = {
         s: '路透标题：避险买盘涌入，黄金冲过 5000 美元创新高。',
         src: [
           {
-            n: 'Mining Weekly（路透）',
-            u: 'https://www.miningweekly.com/article/gold-blasts-past-5-000-to-record-high-on-safe-haven-rush-2026-01-26',
-          },
-          {
-            n: 'CBS News',
-            u: 'https://www.cbsnews.com/news/gold-breaks-5000-per-ounce-record-price-everything-to-know-now',
+            n: 'Metrobank（路透）',
+            u: 'https://wealthinsights.metrobank.com.ph/news/precious-gold-rushes-past-5000-to-record-high-on-safe-haven-rush',
           },
         ],
       },
       {
         d: '2026-01-29',
         e: '2026-01-30',
-        t: '金价到约 5590 美元的新高，次日大跌',
+        t: '金价盘中到 5594.82 美元的新高，次日大跌',
         s: '30 日特朗普提名沃什任美联储主席，金银当天大跌。',
         src: [
           {
             n: 'Kitco（路透）',
             u: 'https://www.kitco.com/news/off-the-wire/2026-01-29/gold-nears-5600-safe-haven-rush-intensifies-silver-blazes-past-120',
           },
-          { n: 'Axios', u: 'https://www.axios.com/2026/01/30/kevin-warsh-silver-price-today-gold' },
           {
             n: 'Kitco',
             u: 'https://www.kitco.com/news/article/2026-01-30/price-meltdowns-gold-silver-after-trumps-fed-chair-pick',
@@ -346,13 +360,21 @@ const CHRON = {
       },
       {
         d: '2026-02-28',
-        t: '美国和以色列空袭伊朗',
-        s: '3 月 2 日周一金价盘中涨约 2%，到四周高点。',
+        e: '2026-03-01',
+        t: '美国和以色列空袭伊朗（那个周末）',
+        s: '开始在周六还是周日，各家写法不一；3 月 2 日金价盘中涨约 2%。',
         src: [
-          { n: 'Dawn（路透）', u: 'https://www.dawn.com/news/1977374' },
+          {
+            n: 'Profit（路透）',
+            u: 'https://profit.pakistantoday.com.pk/2026/03/02/gold-climbs-2-as-us-israel-strikes-on-iran-raise-regional-temperature',
+          },
           {
             n: 'The National',
             u: 'https://www.thenationalnews.com/business/markets/2026/03/02/gold-rallies-as-investors-hedge-bets-amid-anxiety-over-iran-conflict',
+          },
+          {
+            n: 'Nation Thailand',
+            u: 'https://www.nationthailand.com/business/trading-investment/40063173',
           },
         ],
       },
@@ -374,14 +396,14 @@ const CHRON = {
       {
         d: '2026-04-07',
         t: '美国和伊朗同意停火两周',
-        s: '路透：金价涨 2.3% 到约 4812 美元，近三周高点。',
+        s: 'Kitco：现货金涨 2% 多到 4809.20；彭博：盘中最多涨 3.1%。',
         src: [
           {
             n: 'Kitco',
             u: 'https://www.kitco.com/news/article/2026-04-07/gold-prices-jump-2-markets-react-us-iran-ceasefire-deal',
           },
           {
-            n: 'Mining.com',
+            n: 'Mining.com（彭博）',
             u: 'https://www.mining.com/web/gold-price-climbs-after-trump-agrees-to-two-week-ceasefire-in-iran/',
           },
         ],
@@ -392,23 +414,29 @@ const CHRON = {
         s: '12 比 0 通过；多数与会者认为年底前还要再加一次。',
         src: [
           {
-            n: '美联储实施说明',
-            u: 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a1.htm',
+            n: '美联储声明',
+            u: 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a.htm',
           },
-          { n: '美联储会议纪要', u: 'https://www.federalreserve.gov/monetarypolicy/fomcminutes20260916.htm' },
+          {
+            n: '美联储会议纪要',
+            u: 'https://www.federalreserve.gov/monetarypolicy/fomcminutes20260916.htm',
+          },
         ],
       },
       {
         d: '2026-11-10',
         e: '2026-11-12',
         t: '金价跌破 4000 美元',
-        s: '10 日通胀数据高于预期；12 日盘中到 2025 年 10 月以来最低。',
+        s: '12 日跌约 3%、连跌第三天，盘中到 2025 年 10 月 3 日以来最低。',
         src: [
           {
             n: 'Kitco',
             u: 'https://www.kitco.com/news/article/2026-11-11/gold-prices-fall-below-4000-analysts-warn-further-losses-toward-3900',
           },
-          { n: 'Nation Thailand（路透）', u: 'https://www.nationthailand.com/business/40073439' },
+          {
+            n: 'Nation Thailand（路透）',
+            u: 'https://www.nationthailand.com/business/40073439',
+          },
         ],
       },
     ],

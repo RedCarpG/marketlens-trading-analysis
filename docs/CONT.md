@@ -115,4 +115,4 @@ marketlens-core 0.3.0（2026-11-27，已提交推送，发了 Release core-v0.3.
 
 文件：docs/SPEC.md当前规格；docs/ROADMAP.md路线图；docs/archive/SPEC-v0.1~v0.3.md历史；server/（index.js、etoro.js、README.md）；.env.example；docs/OPEN_SOURCE_REVIEW.md早期选型（图表推荐已被KLineChart取代）；work/references/TradingAgents研究副本。
 
-大事记与新闻标题存档（2026-11-29，路线图第 11 步，分支 claude/turning-points，基线是 claude/first-glance）：黄金大事记 30 条（web/js/chron-data.js），周线、月线（日线可开）的转折附近有条目的画小圆环，悬停看当时的事和说法，事件页有整份清单；代理每天存新闻标题到 var/news（server/newslog.js，留两年）。见 SPEC 3.3.21。**没做完的两样，都要在联网的本机上补**：① 来源链接没有逐个打开过（云端网络不放行，条目的日期和事实只用搜索核对过）——跑 `CHRON_LINKS=1 node --test tests/chron.test.js`；② 真实周线（Yahoo GC=F）上转折对得上的比例没量——页面切到 GOLD 周线，控制台跑 SPEC 里那一行。巧合的底数量了：随便一周前后一周内有条目的占 31%。
+大事记与新闻标题存档（2026-11-29，路线图第 11 步，分支 claude/turning-points，基线是 claude/first-glance）：黄金大事记 30 条（web/js/chron-data.js），周线、月线（日线可开）的转折附近有条目的画小圆环，悬停看当时的事和说法，事件页有整份清单；代理每天存新闻标题到 var/news（server/newslog.js，留两年）。见 SPEC 3.3.21。**还差一样，要在联网的本机上补**（来源链接当天下午网络放行后已逐个打开、按页面改过，53 个都是 200）： 真实周线（Yahoo GC=F）上转折对得上的比例没量——页面切到 GOLD 周线，控制台跑 SPEC 里那一行。巧合的底数量了：随便一周前后一周内有条目的占 31%。

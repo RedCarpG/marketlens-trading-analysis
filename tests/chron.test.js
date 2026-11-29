@@ -133,14 +133,20 @@ test('底数：近 5 年随便挑一周，前后一周内有大事记条目的�
   assert.ok(r[1] > 0.2 && r[1] < 0.45, `前后一周 ${r[1]}`);
 });
 
-/* 来源链接逐个请求一遍：要联网，平时不跑。CHRON_LINKS=1 node --test tests/chron.test.js */
+/* 来源链接逐个请求一遍：要联网，平时不跑。CHRON_LINKS=1 node --test tests/chron.test.js
+   （机器要经代理上网时前面再加 NODE_USE_ENV_PROXY=1，Node 自带的 fetch 默认不走代理。）
+   被网站挡住的（401 / 403）和真打不开的（404、连不上）分开：前一种只列出来请人点开看，后一种算没过 */
 test('来源链接打得开（要联网）', { skip: !process.env.CHRON_LINKS && '平时不跑：CHRON_LINKS=1 才请求' }, async () => {
   const bad = [];
   for (const x of ITEMS)
     for (const s of x.src) {
       try {
         const r = await fetch(s.u, {
-          headers: { 'user-agent': 'Mozilla/5.0' },
+          /* 要像浏览器：只写 Mozilla/5.0 的话 mining.com 回 403 */
+          headers: {
+            'user-agent':
+              'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
+          },
           redirect: 'follow',
           signal: AbortSignal.timeout(20e3),
         });
