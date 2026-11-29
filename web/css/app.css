@@ -3471,3 +3471,16 @@ body:not(.wcol) .sym::after {
     display: none;
   }
 }
+/* “位置”标题那一行右边带波动状态，放不下时折到下一行、靠右 */
+.phd {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  row-gap: 0;
+}
+.phd .mu {
+  margin-left: auto;
+  text-align: right;
+}
+.pes + .prow {
+  margin-top: 6px;
+}

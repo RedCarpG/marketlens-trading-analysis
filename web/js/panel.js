@@ -191,26 +191,53 @@ function posCard(m) {
             ? 20
             : 50,
     pct = l => ((Math.abs(l.price - px) / px) * 100).toFixed(2) + '%',
+    /* 波动状态的短说法：和“关键数值”里那一句是同一个数（volState），只是写短。样本不到 20 根的不写 */
+    v = volNow(),
+    span = v && (v.full ? '一年里' : `已有 ${v.days >= 60 ? Math.round(v.days / 30) + ' 个月' : v.days + ' 天'}里`),
+    vs =
+      !v || v.n < 20
+        ? null
+        : [
+            v.below == v.n
+              ? `${span}最大`
+              : !v.below
+                ? `${span}最小`
+                : `高于${span} ${Math.max(1, Math.min(99, v.pct))}% 的时候`,
+            v.full ? '过去一年' : span.slice(0, -1),
+          ],
     end = (l, side) =>
       l
         ? `<button class="pe ${side > 0 ? 'lo' : 'hi'}${hlSel === 'l|' + l.price ? ' on' : ''}" data-key="l|${l.price}" data-lv="${l.price}" title="${side > 0 ? '下方最近的支撑' : '上方最近的阻力'}（${l.tfs.join('·')}${l.touch >= 2 ? `，挡回 ${l.touch} 次` : ''}）。点一下在图上标出来"><small>${side > 0 ? '支撑' : '阻力'}</small><b style="color:${dc(side)}">${f(l.price)}</b><small>${l.atr <= 0.15 ? `就在附近 · ${pct(l)}` : `${side > 0 ? '下方' : '上方'} ${l.atr.toFixed(1)} ATR · ${pct(l)}`}</small></button>`
         : `<span class="pe ${side > 0 ? 'lo' : 'hi'} none"><small>${side > 0 ? '支撑' : '阻力'}</small><b class="mu">—</b><small>${side > 0 ? '下方' : '上方'}没有算出来</small></span>`;
   return `<section class="pos">
-<div class="hrow"><span class="lbl">位置</span><span class="mu sm" title="ATR：${TFN[tf]}一根K线平常的波动。下面的距离都拿它当尺子">${TFN[tf]} · ATR ${f(F.atr)}</span></div>
+<div class="hrow phd"><span class="lbl">位置</span><span class="mu sm" title="ATR：${TFN[tf]}一根K线平常的波动，下面的距离都拿它当尺子。${vs ? '后半句是它和' + vs[1] + '的 ATR 比，只说波动大小，不说方向' : ''}">${TFN[tf]} · ATR ${f(F.atr)}${vs ? ' · ' + vs[0] : ''}</span></div>
 <div class="prg${lo ? '' : ' nolo'}${hi ? '' : ' nohi'}" title="圆点是现价 ${f(px)}，两头是下方最近的支撑和上方最近的阻力"><i style="left:${at.toFixed(1)}%"></i></div>
 <div class="pes">${end(lo, 1)}${end(hi, -1)}</div>
+${posMine(px, F.atr)}
 <div class="prow"><span class="pk" title="按 EMA20 / EMA50 判断，图上默认画着这两条">各周期方向</span><span class="ptr">${F.trend.map(t => `<span${t.tf == tf ? ' class="cur"' : ''}><i style="background:${t.bias == null ? 'var(--bd)' : dc(t.bias)}"></i>${TFN[t.tf]} ${t.bias == null ? '数据不足' : BT[t.bias]}</span>`).join('')}</span></div>
 ${evNext()}
 </section>`;
 }
+/* “位置”里的“我的持仓”一行：有持仓才出现。方向、开仓价，现价离止损、止盈各几个 ATR（当前周期的 ATR）；没设的照实写。
+   不写金额盈亏（图上的标签和交易页有）。几笔持仓时写最近开的那一笔，后面加“等 N 笔”。点它去交易页 */
+function posMine(px, atr) {
+  if (!hasTr() || !TR || TR.sym !== cur.sym || !TR.open.length) return '';
+  const p = [...TR.open].sort((a, b) => b.openTs - a.openTs)[0],
+    n = TR.open.length,
+    d = (v, w) => (v > 0 ? `离${w} ${(Math.abs(v - px) / atr).toFixed(1)} ATR` : `没设${w}`);
+  return `<div class="prow pev pmy" data-go="tr" title="点一下看交易页"><span class="pk">我的持仓</span><span class="pv"><b><span style="color:var(${p.isBuy ? '--tb' : '--ts'})">${p.isBuy ? '多' : '空'}</span> @${p.openRate.toFixed(cur.p)}${n > 1 ? ` 等 ${n} 笔` : ''}</b><small>${d(p.sl, '止损')} · ${d(p.tp, '止盈')}</small></span></div>`;
+}
 /* 波动状态（分析页“关键数值”里，ATR 那一行下面）：当前周期的 ATR(14) 在过去一年里排在什么位置，一句事实 + 一条刻度 + 收起来的“怎么比的”。
    计算在 core/context.js 的 volState；已收盘K线没变就不重算 */
 let volMemo = { k: '', v: null };
-function volBlock() {
+function volNow() {
   const b = closed(tf, bars),
     k = [cur.sym, cur.src, tf, b.length, b.length ? b[b.length - 1].timestamp : 0].join('|');
   if (volMemo.k !== k) volMemo = { k, v: volState(b) };
-  const v = volMemo.v;
+  return volMemo.v;
+}
+function volBlock() {
+  const v = volNow();
   if (!v) return '<div class="volst"><div class="mu sm">波动状态：已收盘K线太少，排不了位</div></div>';
   return `<div class="volst"><div class="vt">${volText(v, { T: tf, dp: cur.p })}</div>
 <div class="vbar" title="左边是最小，右边是最大"><i style="left:${((v.below / v.n) * 100).toFixed(1)}%"></i></div>
