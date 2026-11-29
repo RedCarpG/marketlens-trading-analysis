@@ -75,7 +75,8 @@ function refresh() {
   legend();
   nowMark();
 }
-/* 分析页：评分卡（评分、多周期结论）→ 评分说明 → 情景 → 关键价位 → 近期信号 → 关键数值 */
+/* 分析页（2026-11-29 重排，SPEC 3.3.20）：位置（posCard）→ 关键价位 → 价格行为情景（里面有规则评分和评分说明）→ 近期信号 → 关键数值 → 相关品种 → 期货持仓 → 交易时段 → AI 分析。
+   第一眼只展开“位置”和“关键价位”，其余没点过的都收成一行标题 */
 function anPanel(m) {
   const a = m.t.a,
     f = v => v.toFixed(cur.p),
@@ -123,13 +124,13 @@ ${
     /* 关键价位：上方阻力从高到低、中间最新价、下方支撑从高到低。一行写得下：挡回次数写成“×N”（和图上的标签一样，悬停有说明） */
     ML = mainLv(m.L, nw, a.a, tf),
     lvr = l =>
-      `<div class="lvr${hlSel === 'l|' + l.p ? ' on' : ''}" data-key="l|${l.p}" data-lv="${l.p}" title="点击在图上标出并定位到最近一次触及，再点取消"><span class="d" style="background:${dc(l.side)}"></span><b style="color:${dc(l.side)}">${f(l.p)}</b><span class="mu sm">${l.side > 0 ? '支撑' : '阻力'} ${l.tfs.join('·')}${l.touch >= 3 ? ` <span title="被挡回 ${l.touch} 次">×${l.touch}</span>` : ''}</span><span class="mu sm">${(Math.abs(l.p - nw) / a.a).toFixed(1)} ATR</span></div>`,
+      `<div class="lvr${hlSel === 'l|' + l.p ? ' on' : ''}" data-key="l|${l.p}" data-lv="${l.p}" title="点击在图上标出并定位到最近一次触及，再点取消"><span class="d" style="background:${dc(l.side)}"></span><b style="color:${dc(l.side)}">${f(l.p)}</b><span class="mu sm" title="${l.touch >= 3 ? `被挡回 ${l.touch} 次` : ''}">${l.side > 0 ? '支撑' : '阻力'} ${l.tfs.join('·')}${l.touch >= 3 ? ` ×${l.touch}` : ''}</span><span class="mu sm">${(Math.abs(l.p - nw) / a.a).toFixed(1)} ATR</span></div>`,
     keys =
       [...ML.res]
         .sort((u, v) => v.p - u.p)
         .map(lvr)
         .join('') +
-      `<div class="lvnow">最新 ${f(nw)}</div>` +
+      `<div class="lvnow" title="现价 ${f(nw)}">现价</div>` +
       [...ML.sup]
         .sort((u, v) => v.p - u.p)
         .map(lvr)
@@ -142,33 +143,101 @@ ${
           return `<div class="sg${hlSel === k ? ' on' : ''}" data-key="${k}" data-n="${a.sigs.indexOf(g)}" title="点击在图上定位，再点取消"><div class="r1"><span style="color:${dc(g.dir)}">${g.dir > 0 ? '▲' : '▼'}</span><span>${g.t}</span><span class="mu sm r">${fmt(tf, g.ts)}</span></div></div>`;
         })
         .join('') || '<div class="empty">暂无</div>';
-  return `<section class="hero">
+  /* 规则评分：原来是页面最上面最大的一块（36px 的分数）。项目的定位是“不找进场信号”，回测里评分和情景都约 0R，
+     所以降成“价格行为情景”块里的一行正文，评分说明跟在它下面（收着）。算法没动。想放回最上面，把 HERO_SCORE 改成 1 */
+  const scoreRow = `<div class="scr" title="规则评分 0–100：本周期的信号分，加减大周期方向"><span class="mu">规则评分</span><b style="color:${dc(d)}">${m.s} ${vt}</b><span class="tag">${m.st}</span><span class="mu sm scd">本周期 ${a.s}，大周期方向 ${m.adj >= 0 ? '+' : ''}${m.adj}</span></div>
+<div class="meter sm"><i style="left:${m.s}%"></i></div>
+${m.why.length ? more(`评分怎么来的（${m.why.length} 条）`, `<ul class="why">${m.why.map(w => `<li>${w}</li>`).join('')}</ul>`) : ''}
+<div class="mu sm scn0">回测里评分和情景都没有可靠优势，只当记录看。</div>`,
+    hero = HERO_SCORE
+      ? `<section class="hero">
 <div class="hrow"><span class="lbl">入场时机评分</span><span class="tag">${m.st}</span></div>
 <div class="big" style="color:${dc(d)}">${m.s}<small>${vt}</small></div>
 <div class="meter"><i style="left:${m.s}%"></i></div>
 <div class="mu sm">本周期 ${a.s}，大周期方向 ${m.adj >= 0 ? '+' : ''}${m.adj}</div>
 <div class="lbl" style="margin-top:10px">多周期结论</div><div class="chain">${ch}</div>
 ${evRisk()}
-</section>
-${aiBlock()}
-${m.why.length ? blk('why', `评分说明 <span class="n">${m.why.length}</span>`, `<ul class="why">${m.why.map(w => `<li>${w}</li>`).join('')}</ul>`) : ''}
-${blk('sc', `价格行为情景 <span class="mu">${tf} · 纯K线</span>`, scn, chip('pl', '图上') + '<button class="chip" id="btgo" title="用当前品种的历史K线回测情景、信号和评分（B）">回测</button>')}
-${blk('lv', `<span title="${tf} 和更大周期的价位，每行写着来自哪些周期">关键价位</span>`, keys, chip('hl', '前高前低') + chip('sr', '支撑阻力'))}
-${blk('sg', `近期信号 <span class="n">${sigs.length}</span>`, sgl, chip('ar', '图上'))}
-${blk('kv', `关键数值 <span class="mu">${tf}</span>`, `<div class="row"><span>RSI(14)</span><b>${a.rsi.toFixed(1)}</b></div><div class="row"><span>ATR(14)</span><b>${f(a.a)}</b></div>${volBlock()}${a.hv ? '' : '<div class="row"><span>成交量</span><b class="mu">无（放量项不计分）</b></div>'}`)}
+</section>`
+      : posCard(m);
+  return `${hero}
+${blk('lv', `<span title="${tf} 和更大周期的价位，每行写着来自哪些周期">关键价位</span>`, keys, chip('far', '全画到图上'))}
+${blk('sc', `情景和规则评分 <span class="mu">${tf} · 纯K线</span>`, (HERO_SCORE ? '' : scoreRow) + scn, chip('pl', '图上') + '<button class="chip" id="btgo" title="用当前品种的历史K线回测情景、信号和评分（B）">回测</button>', 0)}
+${HERO_SCORE && m.why.length ? blk('why', `评分说明 <span class="n">${m.why.length}</span>`, `<ul class="why">${m.why.map(w => `<li>${w}</li>`).join('')}</ul>`, '', 0) : ''}
+${blk('sg', `近期信号 <span class="n">${sigs.length}</span>`, sgl, chip('ar', '图上'), 0)}
+${blk('kv', `关键数值 <span class="mu">RSI、ATR、波动状态</span>`, `<div class="row"><span>RSI(14)</span><b>${a.rsi.toFixed(1)}</b></div><div class="row"><span>ATR(14)</span><b>${f(a.a)}</b></div>${volBlock()}${a.hv ? '' : '<div class="row"><span>成交量</span><b class="mu">无（放量项不计分）</b></div>'}`, '', 0)}
 ${relBlock()}
 ${cotBlock()}
 ${ssBlock()}
-<p class="disc">信号、评分与情景由规则自动生成，初步回测未发现可靠优势，仅作辅助参考，不构成投资建议。演示数据为随机模拟。</p>`;
+${aiBlock()}
+<p class="disc">都由规则自动算出，回测没有发现可靠优势，不构成投资建议。</p>`;
+}
+/* 分析页最上面的“位置”：只回答“价格现在在哪”——夹在哪两条关键价位之间、离各多远，各周期什么方向，下一个重要事件什么时候。
+   数用 core/summary.js 的 describeState().facts（和 Cirra 说的那句摘要是同一份事实，不带评分和情景）。没有把那句话整段放上来：
+   同样的数写成一句要六十来个字，这里排成一条刻度——两头是下方最近的支撑和上方最近的阻力，圆点是现价，点一头在图上标出那条价位 */
+const HERO_SCORE = 0;
+function posCard(m) {
+  const px = bars[bars.length - 1].close,
+    F = describeState({ name: cur.name, tf, C, m, px, dp: cur.p }).facts,
+    f = v => v.toFixed(cur.p),
+    dc = d => (d > 0 ? 'var(--up)' : d < 0 ? 'var(--dn)' : 'var(--mu)'),
+    lo = F.support,
+    hi = F.resistance,
+    at =
+      lo && hi && hi.price > lo.price
+        ? Math.min(97, Math.max(3, ((px - lo.price) / (hi.price - lo.price)) * 100))
+        : lo
+          ? 80
+          : hi
+            ? 20
+            : 50,
+    pct = l => ((Math.abs(l.price - px) / px) * 100).toFixed(2) + '%',
+    /* 波动状态的短说法：和“关键数值”里那一句是同一个数（volState），只是写短。样本不到 20 根的不写 */
+    v = volNow(),
+    span = v && (v.full ? '一年里' : `已有 ${v.days >= 60 ? Math.round(v.days / 30) + ' 个月' : v.days + ' 天'}里`),
+    vs =
+      !v || v.n < 20
+        ? null
+        : [
+            v.below == v.n
+              ? `${span}最大`
+              : !v.below
+                ? `${span}最小`
+                : `高于${span} ${Math.max(1, Math.min(99, v.pct))}% 的时候`,
+            v.full ? '过去一年' : span.slice(0, -1),
+          ],
+    end = (l, side) =>
+      l
+        ? `<button class="pe ${side > 0 ? 'lo' : 'hi'}${hlSel === 'l|' + l.price ? ' on' : ''}" data-key="l|${l.price}" data-lv="${l.price}" title="${side > 0 ? '下方最近的支撑' : '上方最近的阻力'}（${l.tfs.join('·')}${l.touch >= 2 ? `，挡回 ${l.touch} 次` : ''}）。点一下在图上标出来"><small>${side > 0 ? '支撑' : '阻力'}</small><b style="color:${dc(side)}">${f(l.price)}</b><small>${l.atr <= 0.15 ? `就在附近 · ${pct(l)}` : `${side > 0 ? '下方' : '上方'} ${l.atr.toFixed(1)} ATR · ${pct(l)}`}</small></button>`
+        : `<span class="pe ${side > 0 ? 'lo' : 'hi'} none"><small>${side > 0 ? '支撑' : '阻力'}</small><b class="mu">—</b><small>${side > 0 ? '下方' : '上方'}没有算出来</small></span>`;
+  return `<section class="pos">
+<div class="hrow phd"><span class="lbl">位置</span><span class="mu sm" title="ATR：${TFN[tf]}一根K线平常的波动，下面的距离都拿它当尺子。${vs ? '后半句是它和' + vs[1] + '的 ATR 比，只说波动大小，不说方向' : ''}">${TFN[tf]} · ATR ${f(F.atr)}${vs ? ' · ' + vs[0] : ''}</span></div>
+<div class="prg${lo ? '' : ' nolo'}${hi ? '' : ' nohi'}" title="圆点是现价 ${f(px)}，两头是下方最近的支撑和上方最近的阻力"><i style="left:${at.toFixed(1)}%"></i></div>
+<div class="pes">${end(lo, 1)}${end(hi, -1)}</div>
+${posMine(px, F.atr)}
+<div class="prow"><span class="pk" title="按 EMA20 / EMA50 判断，图上默认画着这两条">各周期方向</span><span class="ptr">${F.trend.map(t => `<span${t.tf == tf ? ' class="cur"' : ''}><i style="background:${t.bias == null ? 'var(--bd)' : dc(t.bias)}"></i>${TFN[t.tf]} ${t.bias == null ? '数据不足' : BT[t.bias]}</span>`).join('')}</span></div>
+${evNext()}
+</section>`;
+}
+/* “位置”里的“我的持仓”一行：有持仓才出现。方向、开仓价，现价离止损、止盈各几个 ATR（当前周期的 ATR）；没设的照实写。
+   不写金额盈亏（图上的标签和交易页有）。几笔持仓时写最近开的那一笔，后面加“等 N 笔”。点它去交易页 */
+function posMine(px, atr) {
+  if (!hasTr() || !TR || TR.sym !== cur.sym || !TR.open.length) return '';
+  const p = [...TR.open].sort((a, b) => b.openTs - a.openTs)[0],
+    n = TR.open.length,
+    d = (v, w) => (v > 0 ? `离${w} ${(Math.abs(v - px) / atr).toFixed(1)} ATR` : `没设${w}`);
+  return `<div class="prow pev pmy" data-go="tr" title="点一下看交易页"><span class="pk">我的持仓</span><span class="pv"><b><span style="color:var(${p.isBuy ? '--tb' : '--ts'})">${p.isBuy ? '多' : '空'}</span> @${p.openRate.toFixed(cur.p)}${n > 1 ? ` 等 ${n} 笔` : ''}</b><small>${d(p.sl, '止损')} · ${d(p.tp, '止盈')}</small></span></div>`;
 }
 /* 波动状态（分析页“关键数值”里，ATR 那一行下面）：当前周期的 ATR(14) 在过去一年里排在什么位置，一句事实 + 一条刻度 + 收起来的“怎么比的”。
    计算在 core/context.js 的 volState；已收盘K线没变就不重算 */
 let volMemo = { k: '', v: null };
-function volBlock() {
+function volNow() {
   const b = closed(tf, bars),
     k = [cur.sym, cur.src, tf, b.length, b.length ? b[b.length - 1].timestamp : 0].join('|');
   if (volMemo.k !== k) volMemo = { k, v: volState(b) };
-  const v = volMemo.v;
+  return volMemo.v;
+}
+function volBlock() {
+  const v = volNow();
   if (!v) return '<div class="volst"><div class="mu sm">波动状态：已收盘K线太少，排不了位</div></div>';
   return `<div class="volst"><div class="vt">${volText(v, { T: tf, dp: cur.p })}</div>
 <div class="vbar" title="左边是最小，右边是最大"><i style="left:${((v.below / v.n) * 100).toFixed(1)}%"></i></div>
@@ -309,14 +378,17 @@ ${ciPanel()}`;
 let BLK = LS.get('blk', {});
 const chip = (k, label) =>
   `<button class="chip${MK[k] ? ' on' : ''}" data-mk="${k}" title="在图上显示/隐藏"><svg width="18" height="9" viewBox="0 0 22 10">${SW[k]}</svg>${label}</button>`;
-/* def：没点过时是开着（1）还是收着（0）。设置一类的块默认收着，常看的默认开着 */
-const blk = (id, title, body, tools = '', def = 1) =>
+/* def：没点过时是开着（1）还是收着（0）。设置一类的块默认收着，常看的默认开着。
+   分析页除了“关键价位”都默认收着（BLK_OFF），第一眼只有“位置”和“关键价位”是展开的 */
+const BLK_OFF = new Set(['sc', 'why', 'sg', 'kv', 'rel', 'cot', 'ss', 'ai']);
+const blk = (id, title, body, tools = '', def = BLK_OFF.has(id) ? 0 : 1) =>
   `<details class="blk" data-b="${id}"${(BLK[id] ?? def) ? ' open' : ''}><summary><span class="bt">${title}</span><span class="btools">${tools}</span></summary><div class="bb">${body}</div></details>`;
 /* 收起来的说明：口径、怎么算的这类话平时不占地方，点一下那行小字才展开（开合不记，刷新页面后收回去） */
 const more = (sum, html) => `<details class="more"><summary>${sum}</summary><div class="note2">${html}</div></details>`;
 /* 切换某类图上标注：顶栏“标注”菜单和块内开关共用，保持同步 */
 function setMK(k) {
-  if (hlSel && ((k == 'tr' && hlSel[0] != 's') || (k == 'ar' && hlSel[0] == 's'))) clearHl(); // 避免与高亮时临时画出的图形重复
+  if (hlSel && (((k == 'tr' || k == 'trc') && hlSel[0] != 's') || ((k == 'ar' || k == 'at') && hlSel[0] == 's')))
+    clearHl(); // 避免与高亮时临时画出的图形重复
   MK[k] = MK[k] ? 0 : 1;
   LS.set('marks', MK);
   document.querySelectorAll(`[data-m="${k}"],[data-mk="${k}"]`).forEach(b => b.classList.toggle('on', !!MK[k]));
@@ -414,7 +486,7 @@ function initPanel() {
     if ((x = q('[data-evo]'))) return setEvOpt(x.dataset.evo, x.dataset.v);
     if ((x = q('.evr[data-ev]'))) return hlEvent(EV && EV.events && EV.events.find(e => e.id == x.dataset.ev));
     if ((x = q('.sg[data-n]'))) return lastM && hlSig(lastM.t.a.sigs[+x.dataset.n]);
-    if ((x = q('.lvr[data-lv]'))) return lastM && hlLevel(lastM.L.find(l => l.p == +x.dataset.lv));
+    if ((x = q('.lvr[data-lv],.pe[data-lv]'))) return lastM && hlLevel(lastM.L.find(l => l.p == +x.dataset.lv));
     if ((x = q('.sc[data-sc]'))) return lastM && hlScene(lastM.sc[+x.dataset.sc]);
     if ((x = q('.sg[data-trc]'))) return hlTrade(TR.closed[+x.dataset.trc], x.dataset.key);
     if ((x = q('.sg[data-tro]'))) return hlTrade(TR.open[+x.dataset.tro], x.dataset.key);

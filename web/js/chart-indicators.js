@@ -314,9 +314,9 @@ function legend(i) {
     let vals,
       li = 0;
     if (MAIN.includes(n)) vals = mainKeys(n, ind).map(([k, t], j) => [t, nf(d[k], p), lineSty(n, j)[0]]);
-    else
+    /* 成交量的图例只写这一根的量：三条成交量均线（5 / 10 / 20）照画，数不写出来 */ else
       vals = ind.figures
-        .filter(f => f.title)
+        .filter(f => f.title && (n != 'VOL' || f.type == 'bar'))
         .map(f => {
           const v = d[f.key],
             c =
@@ -325,13 +325,13 @@ function legend(i) {
                   ? dcol(bars[i].close - bars[i].open)
                   : dcol(v)
                 : ((INDSTY[n] && INDSTY[n].lines[li++]) || [])[0] || 'var(--mu)';
-          return [f.title.replace(/:\s*$/, ''), nf(v, p), c];
+          return [n == 'VOL' ? '' : f.title.replace(/:\s*$/, ''), nf(v, p), c];
         });
     /* 正在滑出的副图太矮时先不显示图例，免得压到相邻窗口 */
     const sz = pid != 'candle_pane' && chart.getSize(pid);
     if (sz === null || (sz && sz.height < 26)) return;
     (panes[pid] = panes[pid] || []).push(
-      `<div class="lgr"><b>${ind.shortName}${ind.calcParams.length ? `(${ind.calcParams.join(',')})` : ''}</b>${vals
+      `<div class="lgr"><b>${ind.shortName}${ind.calcParams.length && n != 'VOL' ? `(${ind.calcParams.join(',')})` : ''}</b>${vals
         .map(([t, v, c]) => `<span style="color:${c}">${t} ${v}</span>`)
         .join('')}</div>`
     );

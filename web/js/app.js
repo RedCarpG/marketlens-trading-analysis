@@ -10,13 +10,15 @@ let chart,
   unsub,
   live = 0,
   scheme = LS.get('scheme', 'intl'),
-  /* 第一次打开（本地没有保存过）时：深色主题；图上不画价格行为情景（面板里照常列出，可在“标注”菜单或情景块标题打开） */
+  /* 第一次打开（本地没有保存过）时：深色主题；图上只画回答“价格在哪”的几样——现价上下最近的支撑和阻力各一条、自己的持仓和止损止盈、
+     信号的小三角（不写字）、还没公布的重要事件。其余的价位、前高前低、已平仓的交易、信号的字、情景默认不画，在“标注”菜单里打开
+     （各项的意思见 marks.js 的 MKN；存过旧选择的浏览器怎么处理见 config.js 的 UIV） */
   theme = LS.get('theme', 'dark'),
-  MK = { hl: 1, sr: 1, ar: 1, pl: 0, tr: 1, ev: 1, ...LS.get('marks', {}) },
+  MK = { sr: 1, far: 0, hl: 0, tr: 1, trc: 0, ar: 1, at: 0, pl: 0, ev: 1, ...LS.get('marks', {}) },
   /* PCOL：右侧面板收起成图标条；WCOL：左侧自选收起成竖窄条（都记在本地）；FOCUS：专注模式（只看K线，不记） */
   PCOL = LS.get('pnCol', 0),
-  /* 窄屏（上下排列）第一次打开时自选先收着，K线在第一屏；点顶栏的品种名展开 */
-  WCOL = LS.get('wlCol', matchMedia('(max-width:900px)').matches ? 1 : 0),
+  /* 自选第一次打开时先收着（宽屏、窄屏都是），不盖K线；点顶栏的品种名展开。收着时不再留左边那条竖窄条 */
+  WCOL = LS.get('wlCol', 1),
   FOCUS = 0,
   /* 各数据服务是否可用（本地代理 /api/sources），设置里的数据源按钮据此置灰 */
   SRCOK = null,
@@ -215,9 +217,12 @@ function hdr() {
     px = st.querySelector('.px'),
     c = st.querySelector('.chg'),
     sg = chg >= 0 ? '+' : '';
-  st.querySelector('.src').textContent = cur.src == 'demo' ? '模拟数据' : SRCN[cur.src] || '';
+  /* 数据来源：模拟、CSV、本地历史在右边的状态标签上已经写着，这里不重复 */
+  st.querySelector('.src').textContent = ['demo', 'csv', 'history'].includes(cur.src) ? '' : SRCN[cur.src] || '';
   px.textContent = f(b.close);
-  c.textContent = p ? `${sg}${f(chg)}  ${sg}${((chg / p.close) * 100).toFixed(2)}%` : '';
+  /* 涨跌额包一层 <i>：窄屏顶栏第一行放不下时只留涨跌幅（CSS 里藏掉） */
+  const ct = p ? `<i>${sg}${f(chg)}  </i>${sg}${((chg / p.close) * 100).toFixed(2)}%` : '';
+  if (c.innerHTML !== ct) c.innerHTML = ct;
   c.style.color = chg > 0 ? 'var(--up)' : chg < 0 ? 'var(--dn)' : 'var(--mu)';
   if (lastPx != null && b.close !== lastPx) {
     px.classList.remove('fu', 'fd');
@@ -334,7 +339,7 @@ function wl() {
    主图顶部按顶栏高度留白（K线不钻到顶栏下面），并重排图例。两侧开合、专注模式、窗口或顶栏尺寸变化时调用。
    safeL / safeR / safeT：K线可见区域到图表容器左、右、上边的距离（像素），高亮定位、悬停信息卡按它们避让 */
 const WIDE = () => matchMedia('(min-width:901px)').matches;
-const safeL = () => (!WIDE() || FOCUS ? 0 : (WCOL ? $('#wlr') : $('#wlp')).getBoundingClientRect().width + 16);
+const safeL = () => (!WIDE() || FOCUS || WCOL ? 0 : $('#wlp').getBoundingClientRect().width + 16);
 const safeR = () => (!WIDE() || FOCUS ? 0 : (PCOL ? $('#rail') : $('#pn')).getBoundingClientRect().width + 16);
 const safeT = () => (!WIDE() || FOCUS ? 0 : $('.top').offsetHeight + 8);
 let gapTop = 0;
@@ -419,19 +424,22 @@ function setFocus(v) {
 }
 function init() {
   if (!window.klinecharts) {
-    stMsg('图表库加载失败，请检查网络后刷新');
+    stMsg('图表库没加载出来，刷新一下试试');
     return;
   }
   chart = klinecharts.init('chart');
   regOverlays();
   /* 标注菜单：每项前面画该类标注在图上的样子 */
   const MKD = {
+    sr: '现价上方、下方最近的各一条',
+    far: '再远一些的支撑阻力',
     hl: '当前及更大周期的前高 / 前低',
-    sr: '关键支撑阻力，挡回多次的画成区间',
-    ar: '近期信号的位置',
+    tr: '持仓的开仓价、止损、止盈',
+    trc: '平掉的每一笔和它的盈亏',
+    ar: '近期信号的位置（小三角）',
+    at: '三角旁边写是什么信号',
     pl: '情景的入场 / 止损 / 目标',
-    tr: '我的开平仓、持仓与止损止盈',
-    ev: '非农、CPI、FOMC 等高影响事件的公布时间',
+    ev: '非农、CPI、FOMC 等的公布时间',
     ss: '亚洲、欧洲、美国时段的底色（15m、1h）',
   };
   $('#mks').innerHTML =
@@ -597,6 +605,11 @@ function init() {
     tog(k);
     if (k == 'VOL') volPref = !!on.VOL;
     if (k === hlAuto) hlAuto = null;
+    /* 记下自己开的指标（点信号时临时带出来的那个不算；没有成交量时被拿掉的 VOL 按原来的选择记） */
+    LS.set(
+      'inds',
+      INDS.filter(n => (n == 'VOL' ? volPref : on[n] && n !== hlAuto))
+    );
   };
   /* 设置：主题用四个小圆片直接选；涨跌配色两项分段 */
   $('#thm').innerHTML = Object.keys(TH)
@@ -635,7 +648,11 @@ function init() {
   };
   setGlass(LS.get('glass', 'mid'));
   style();
-  ['MA', 'VOL', 'MACD'].forEach(tog);
+  /* 默认开着的指标：EMA 20 / 50（各周期的方向就是按这两条判断的）和成交量。开关记在本地，下次打开还是上次的样子 */
+  LS.get('inds', ['EMA', 'VOL'])
+    .filter(k => INDS.includes(k))
+    .forEach(k => tog(k));
+  volPref = !!on.VOL;
   $('#lv').onclick = () => {
     setLive(!live);
     live ? start() : stop();
@@ -682,7 +699,7 @@ function init() {
   loadSources();
   loadEvents();
   ciStatus();
-loadJournal();
+  loadJournal();
 }
 init();
 

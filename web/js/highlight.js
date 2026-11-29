@@ -39,8 +39,8 @@ function hlSig(g, fromChart) {
     near = lastM.L.find(l => Math.abs(l.p - px) <= x * 0.5),
     A = cssv('--ac');
   hlBands(b.timestamp, b.close);
-  /* “信号箭头”标注关着时，临时画出这个信号的箭头 */
-  if (!MK.ar)
+  /* “信号箭头”关着、或者开着但不写字时，临时画出这个信号的箭头和它的字 */
+  if (!MK.ar || !MK.at)
     chart.createOverlay({
       name: 'fbArrow',
       groupId: 'hlx',
@@ -99,8 +99,8 @@ function hlTrade(t, key, fromChart) {
   hlSel = key;
   hlTxt = `${t.isBuy ? '▲ 买' : '▼ 卖'} @${t.openRate.toFixed(cur.p)} · ${fmt('1h', t.openTs)}${key[0] == 'o' ? ' · 持仓中' : ''}`;
   const A = cssv('--ac');
-  /* “我的交易”标注关着时，临时画出这一笔（随高亮一起清除） */
-  if (!MK.tr) {
+  /* 这一笔所在的那类标注（持仓 / 已平仓）关着时，临时画出这一笔（随高亮一起清除） */
+  if (!(key[0] == 'o' ? MK.tr : MK.trc)) {
     const r = trMarks(t, key[0] == 'o');
     r.items.forEach(i => chart.createOverlay({ ...i, groupId: 'hlx', lock: true }));
     if (r.labs.length)

@@ -109,6 +109,8 @@ marketlens-core 0.3.0（2026-11-27，已提交推送，发了 Release core-v0.3.
 已定（2026-10-22）：先用eToro GOLD（黄金CFD），GC期货数据源以后再议。
 待定：Binance适配器是否需要验证；v0.3中未写入项目说明的内容（手动ChatGPT分析包、SQLite留痕）是否还要。（经济日历与新闻的真实联调已于 2026-11-26 通过；DATA_VALIDATION.md 已归档。）GitHub：当前仓库 https://github.com/RedCarpG/marketlens-trading-analysis（公开；2026-10-24 由 web-trading-MarketLens-app 改名；命名：全小写连字符，品牌名 + 用途；main），.env、server/node_modules、work/ 均未上传。
 
+第一眼减负（2026-11-29，云端会话，分支 claude/first-glance，没合 main，等你看图验收；细节见 SPEC 3.3.20，截图在 docs/img/first-glance/）：打开页面先看清位置——分析页最上面换成“位置”（最近的支撑和阻力、各周期方向、下一个重要事件），评分降成“情景和规则评分”块里的一行（你定了留在这里；想放回最上面是 panel.js 的 `HERO_SCORE`）；“位置”里有持仓时带一行我的持仓、ATR 后面带波动状态；图上默认只画最近的支撑阻力各一条和自己的持仓，其余在“标注”菜单里；指标默认 EMA 20 / 50 + 成交量，开关会记住；自选默认收着；字号四档、颜色五种；窄屏顶栏三行。页面文字 631 → 414 字、分析页不用滚动。KLineChart 放进了仓库（路线图 E3，ROADMAP 里那两处还没划掉，那个文件不在这次的写入范围）。没验证的：真实行情和持仓下的样子。`npx prettier --check web` 还报 6 个文件（4 个在 web/js/core/，另外是 journal.js、review-ui.js），都是这次之前就有、这次没碰的。
+
 环境：Node v24.22.1（2026-11-26 核对；此前为 v18.14.0）、Python 3.10.1、Git 2.35.1、Docker 26.0.0。
 
 文件：docs/SPEC.md当前规格；docs/ROADMAP.md路线图；docs/archive/SPEC-v0.1~v0.3.md历史；server/（index.js、etoro.js、README.md）；.env.example；docs/OPEN_SOURCE_REVIEW.md早期选型（图表推荐已被KLineChart取代）；work/references/TradingAgents研究副本。
