@@ -68,7 +68,7 @@ const CHRON = {
       {
         d: '2022-11-10',
         t: '美国 10 月 CPI 同比 7.7%，低于预期的 7.9%',
-        s: '期金当天涨 38.60 美元到 1737.90；美元指数和美债收益率大跌。',
+        s: '美盘午间期金涨 38.60 美元到 1737.90；美元指数和美债收益率大跌。',
         src: [
           {
             n: 'Kitco',
@@ -94,7 +94,7 @@ const CHRON = {
       {
         d: '2023-03-10',
         t: '硅谷银行被关闭，FDIC 接管',
-        s: 'FDIC 公告：总资产约 2090 亿美元；三天后宣布保护全部存款。',
+        s: '总资产约 2090 亿美元；3 月 13 日公告：全部存款受保护。',
         src: [
           {
             n: 'FDIC 公告',
@@ -134,6 +134,10 @@ const CHRON = {
             n: '美联储 2023 年报',
             u: 'https://www.federalreserve.gov/publications/2023-ar-monetary-policy.htm',
           },
+          {
+            n: '美联储声明（2024 年 9 月）',
+            u: 'https://www.federalreserve.gov/newsevents/pressreleases/monetary20240918a.htm',
+          },
         ],
       },
       {
@@ -154,10 +158,10 @@ const CHRON = {
       {
         d: '2023-12-04',
         t: '金价盘中创历史新高（2135.39 美元），当天回落',
-        s: '彭博：亚洲时段急涨 3% 以上，纽约午间已回落 2.2%。',
+        s: 'Mining.com：亚洲时段急涨 3% 以上，纽约午间已回落 2.2%。',
         src: [
           {
-            n: 'Mining.com（彭博）',
+            n: 'Mining.com',
             u: 'https://www.mining.com/gold-price-retreats-from-record-as-aggressive-fed-pivot-bets-cool-off/',
           },
           {
@@ -326,14 +330,14 @@ const CHRON = {
         s: '现货跌 5.5%，期货跌 5.7%，后者是 2013 年 6 月以来最大。',
         src: [
           {
-            n: 'InvestmentNews（彭博）',
+            n: 'InvestmentNews',
             u: 'https://www.investmentnews.com/alternatives/gold-silver-post-steepest-declines-in-years-as-rally-stalls/262658',
           },
         ],
       },
       {
         d: '2026-01-26',
-        t: '现货金第一次站上 5000 美元',
+        t: '金价站上 5000 美元，创新高',
         s: '路透标题：避险买盘涌入，黄金冲过 5000 美元创新高。',
         src: [
           {
@@ -434,7 +438,7 @@ const CHRON = {
             u: 'https://www.kitco.com/news/article/2026-11-11/gold-prices-fall-below-4000-analysts-warn-further-losses-toward-3900',
           },
           {
-            n: 'Nation Thailand（路透）',
+            n: 'Nation Thailand',
             u: 'https://www.nationthailand.com/business/40073439',
           },
         ],
