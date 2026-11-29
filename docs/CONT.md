@@ -1,5 +1,29 @@
 # MarketLens 工作续接
 
+## 交接（2026-11-29，云端管理会话 → 本地会话）
+
+云端这一轮做了两件事，状态以 Git 为准：
+
+- **第一眼减负（SPEC 3.3.20）：已合进 main（6f9e2a3）并推送。** 分支 `claude/first-glance` 可以删。验收清单在 docs/ACCEPTANCE.md。
+- **第 11 步，大周期转折的大事记（SPEC 3.3.21）：在分支 `claude/turning-points` @ 29ac9ea，没合 main。** 和 main（6f9e2a3）试合过，没有冲突。内容：黄金大事记 30 条 / 54 个来源链接（web/js/chron-data.js、web/js/chron.js），周线月线转折处的小圆环、悬停卡、事件页清单；代理每天存新闻标题（server/newslog.js）；周线月线上未来事件只给最近的一个写标签。
+
+大事记核对到哪一步：
+
+- 54 个链接都请求到 200；每条的日期、数字、来源名字由另一个子代理对着页面正文比过两轮，现在没有和自己页面矛盾的条目。第一轮（只凭搜索摘要写的版本）30 条里有 20 条要改，所以以后加条目先打开页面再写。
+- 2026-02-28 那条的开始日期各家写法不一（周六 / 周日），条目里照实写了，没有官方来源定日期。
+- 2026 年 6 月以后的三条（9 月加息、11 月跌破 4000 等）只有页面比对，没有别的旁证。
+
+留给本地做的（云端做不了）：
+
+1. 合不合 `claude/turning-points`：用户还没点头。合之前在本机跑一遍 `CHRON_LINKS=1 node --test tests/chron.test.js`（经代理上网加 `NODE_USE_ENV_PROXY=1`；UA 要用完整的浏览器 UA，mining.com 对短 UA 回 403；wealthinsights.metrobank.com.ph 的 title / og:title 是另一篇文章的，别拿 title 判断）。
+2. 真实周线上的覆盖率没量（云端连不上 Yahoo）：开代理，页面切到 GOLD 周线，控制台跑 `chronCover(bars, C[tf].pv, chronOf().items, tf, 1, Date.UTC(2021, 11, 1))`，和巧合的底数比（随便挑一周前后一周内有条目的占 31%，月线 43%）。明显高过三成圆环才算有信息，结果写进 SPEC 3.3.21。
+3. 真实行情、真实持仓下看一眼新界面：“位置”卡里“没设止损”“等 N 笔”这几种写法只读过代码；五位数价格（比特币）放不放得下；eToro 黄金没有成交量时第一眼只剩主图。
+4. 代理重启一次，新闻标题存档才开始（var/news/，留两年）。
+5. 公开演示页的发布任务在 6f9e2a3 推送后触发了，当时状态是等待中，没看到跑完；打开演示页确认是新界面。
+6. docs/ACCEPTANCE.md 里四组验收照旧等用户做；第三组要 cirra-plugins 的管理会话先把本地 DEV 推出来。
+
+云端环境“Cirra”的网络白名单为核对链接加了 26 个新闻和官方站点（kitco、federalreserve、gold.org 等），不需要了可以在环境设置里删。
+
 （2026-10-24 由 FinBot 更名为 MarketLens；本地目录同日改为 X:\Project\MarketLens，浏览器本地偏好键前缀改为 marketlens. 并自动迁移旧的 finbot.*）
 
 更新：2026-11-27；状态：规格v0.4；当前阶段：eToro GOLD 数据源、交易记录、复盘、经济日历与新闻、Cirra 播报与常驻预警均已接入；之后的方向和顺序见 docs/ROADMAP.md。密钥配置、真实联调记录、个人交易记录与复盘结果只保存在本地 docs/private/LOCAL_NOTES.md（不入 Git）。
