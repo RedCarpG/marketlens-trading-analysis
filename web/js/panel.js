@@ -389,9 +389,13 @@ const more = (sum, html) => `<details class="more"><summary>${sum}</summary><div
 function setMK(k) {
   if (hlSel && (((k == 'tr' || k == 'trc') && hlSel[0] != 's') || ((k == 'ar' || k == 'at') && hlSel[0] == 's')))
     clearHl(); // 避免与高亮时临时画出的图形重复
+  /* 大事记：菜单里是一项，月线周线和日线各记各的开关（chron.js）；更小的周期上点了没反应 */
+  const cg = k == 'cg';
+  if (cg && !(k = chronKey())) return;
   MK[k] = MK[k] ? 0 : 1;
   LS.set('marks', MK);
-  document.querySelectorAll(`[data-m="${k}"],[data-mk="${k}"]`).forEach(b => b.classList.toggle('on', !!MK[k]));
+  if (cg) chronSync();
+  else document.querySelectorAll(`[data-m="${k}"],[data-mk="${k}"]`).forEach(b => b.classList.toggle('on', !!MK[k]));
   drawMarks(lastM);
   ddCount();
 }
@@ -484,6 +488,9 @@ function initPanel() {
     if (q('#aic')) return aiCopy();
     if (q('#aiv')) return aiView();
     if ((x = q('[data-evo]'))) return setEvOpt(x.dataset.evo, x.dataset.v);
+    /* 大事记清单（chron.js）：点来源链接照常打开，点别处在图上定位 */
+    if ((x = q('.chr[data-chr]')))
+      return q('a') ? undefined : hlChron(chronOf() && chronOf().items.find(i => i.d == x.dataset.chr));
     if ((x = q('.evr[data-ev]'))) return hlEvent(EV && EV.events && EV.events.find(e => e.id == x.dataset.ev));
     if ((x = q('.sg[data-n]'))) return lastM && hlSig(lastM.t.a.sigs[+x.dataset.n]);
     if ((x = q('.lvr[data-lv],.pe[data-lv]'))) return lastM && hlLevel(lastM.L.find(l => l.p == +x.dataset.lv));

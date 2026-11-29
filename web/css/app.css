@@ -3484,3 +3484,107 @@ body:not(.wcol) .sym::after {
 .pes + .prow {
   margin-top: 6px;
 }
+
+/* ===== 大事记（chron.js，SPEC 3.3.21）：悬停卡里的一段、事件页的清单。图上的圆环在画布上（marks.js 的 fbChron） ===== */
+.mi[hidden],
+.chip[hidden] {
+  display: none;
+}
+.mi.na,
+.chip.na {
+  opacity: 0.45;
+}
+#hov .hch .chh {
+  color: var(--mu);
+  font-size: var(--f1);
+}
+#hov .hch .chi {
+  margin: 3px 0 5px;
+}
+#hov .hch .chi .mu,
+#hov .hch .chn .mu,
+#hov .hch .chf {
+  font-size: var(--f1);
+}
+#hov .hch .chn {
+  margin: 2px 0;
+}
+#hov .hch .chf {
+  margin-top: 4px;
+}
+.chw {
+  margin: 6px 0;
+  padding: 5px 8px;
+  border-left: 2px solid var(--warn);
+  color: var(--warn);
+  font-size: var(--f1);
+}
+#hov .chw {
+  margin: 4px 0 0;
+  padding: 0 0 0 6px;
+}
+.chnot {
+  margin-top: 2px;
+}
+.chr {
+  margin: 0 -4px;
+  padding: 6px 8px;
+  border-radius: var(--rs);
+  transition: background-color 0.2s var(--ease);
+}
+.chr.go {
+  cursor: pointer;
+}
+.chr.go:hover,
+.chr.on {
+  background: var(--pn2);
+}
+.chr.on {
+  box-shadow: inset 2px 0 0 var(--ac);
+}
+.chr .r1 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.chr .cd {
+  flex: none;
+  color: var(--mu);
+  font-size: var(--f1);
+  font-variant-numeric: tabular-nums;
+}
+.chr .cm {
+  flex: none;
+  color: var(--ac);
+  font-size: var(--f1);
+}
+.chr b {
+  font-weight: 600;
+}
+.chr .cs {
+  margin-top: 2px;
+  font-size: var(--f2);
+}
+.chr .cl {
+  margin-top: 2px;
+  font-size: var(--f1);
+}
+.chr .cl a {
+  color: var(--mu);
+  text-decoration: underline;
+  text-decoration-color: var(--bd);
+  text-underline-offset: 2px;
+}
+.chr .cl a:hover {
+  color: var(--ac);
+}
+.chsel {
+  margin: 6px 0 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--bd);
+  border-radius: var(--rs);
+}
+.chsel .chh {
+  color: var(--mu);
+  font-size: var(--f1);
+}

@@ -12,9 +12,10 @@ let chart,
   scheme = LS.get('scheme', 'intl'),
   /* 第一次打开（本地没有保存过）时：深色主题；图上只画回答“价格在哪”的几样——现价上下最近的支撑和阻力各一条、自己的持仓和止损止盈、
      信号的小三角（不写字）、还没公布的重要事件。其余的价位、前高前低、已平仓的交易、信号的字、情景默认不画，在“标注”菜单里打开
+     大事记（cg / cgd，只有挂了大事记的品种有）：月线、周线默认画，日线默认不画，各记各的（chron.js）。
      （各项的意思见 marks.js 的 MKN；存过旧选择的浏览器怎么处理见 config.js 的 UIV） */
   theme = LS.get('theme', 'dark'),
-  MK = { sr: 1, far: 0, hl: 0, tr: 1, trc: 0, ar: 1, at: 0, pl: 0, ev: 1, ...LS.get('marks', {}) },
+  MK = { sr: 1, far: 0, hl: 0, tr: 1, trc: 0, ar: 1, at: 0, pl: 0, ev: 1, cg: 1, cgd: 0, ...LS.get('marks', {}) },
   /* PCOL：右侧面板收起成图标条；WCOL：左侧自选收起成竖窄条（都记在本地）；FOCUS：专注模式（只看K线，不记） */
   PCOL = LS.get('pnCol', 0),
   /* 自选第一次打开时先收着（宽屏、窄屏都是），不盖K线；点顶栏的品种名展开。收着时不再留左边那条竖窄条 */
@@ -192,6 +193,8 @@ function show() {
   mktPill();
   fitChart();
   loadAiLog();
+  chronSync();
+  chronNwDays();
   if (live) start();
 }
 /* 顶栏里的最新价：价格、本周期涨跌（相对上一根K线收盘）、数据来源；实时更新时价格短暂闪一下涨跌色。
@@ -440,6 +443,7 @@ function init() {
     at: '三角旁边写是什么信号',
     pl: '情景的入场 / 止损 / 目标',
     ev: '非农、CPI、FOMC 等的公布时间',
+    cg: '大周期转折附近当时的大事（月线、周线；日线可开）',
     ss: '亚洲、欧洲、美国时段的底色（15m、1h）',
   };
   $('#mks').innerHTML =
@@ -447,7 +451,7 @@ function init() {
     Object.entries(MKN)
       .map(
         ([k, n]) =>
-          `<button data-m="${k}" class="mi${MK[k] ? ' on' : ''}"><svg width="22" height="10" viewBox="0 0 22 10">${SW[k]}</svg><span class="mt">${n}<small>${MKD[k]}</small></span></button>`
+          `<button data-m="${k}" class="mi${(k == 'cg' ? chronOn() : MK[k]) ? ' on' : ''}"><svg width="22" height="10" viewBox="0 0 22 10">${SW[k]}</svg><span class="mt">${n}<small>${MKD[k]}</small></span></button>`
       )
       .join('');
   $('#mks').onclick = e => {

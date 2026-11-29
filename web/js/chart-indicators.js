@@ -348,7 +348,7 @@ function legend(i) {
 }
 function ddCount() {
   const a = INDS.filter(n => on[n]).length,
-    b = Object.keys(MKN).filter(k => MK[k]).length;
+    b = Object.keys(MKN).filter(k => (k == 'cg' ? chronOn() : MK[k])).length;
   $('#insb').innerHTML = `指标<span class="cnt">${a}</span>`;
   $('#mksb').innerHTML = `标注<span class="cnt">${b}</span>`;
 }

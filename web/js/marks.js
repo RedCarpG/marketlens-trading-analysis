@@ -26,6 +26,7 @@ const MKN = {
   at: '信号的字',
   pl: '情景',
   ev: '经济事件',
+  cg: '大事记',
   ss: '交易时段',
 };
 /* 交易时段底色的三种颜色（亚洲 / 欧洲 / 美国），面板里“交易时段”块的圆点也用；和涨跌色、交易的蓝橙都错开 */
@@ -41,6 +42,7 @@ const SW = {
   pl: '<rect x="1" width="21" height="5" style="fill:var(--up);opacity:.5"/><rect x="1" y="5" width="21" height="5" style="fill:var(--dn);opacity:.5"/><path d="M1 5h21" style="stroke:var(--ac);stroke-width:1.5"/>',
   tr: '<path d="M5 2l4 7H1z" style="fill:var(--tb)"/><path d="M7 5h15" style="stroke:var(--tb);stroke-width:2"/>',
   ev: '<path d="M8 0v10" style="stroke:var(--mu);stroke-dasharray:1.5 2;stroke-width:1.2"/><rect x="2" y="5.5" width="12" height="4.5" rx="1.5" style="fill:none;stroke:var(--mu);stroke-width:1.1"/>',
+  cg: '<circle cx="11" cy="5" r="3.6" style="fill:none;stroke:var(--ac);stroke-width:1.5"/><circle cx="11" cy="5" r="1.3" style="fill:var(--ac)"/>',
   ss: `<rect width="7" height="10" style="fill:${SESSC.asia};opacity:.45"/><rect x="7.5" width="6" height="10" style="fill:${SESSC.eu};opacity:.45"/><rect x="14" width="8" height="10" style="fill:${SESSC.us};opacity:.45"/>`,
 };
 /* 点击“近期信号”时自动打开的相关指标 */
@@ -73,6 +75,7 @@ const TXT = {
    我的持仓  粗实线 + 实心标签；我的止损/止盈为虚线 + 空心标签
    经济事件  公布时间所在K线上的竖点线（弱化色）+ 底部空心小标签（非农、CPI、FOMC…）
    我画的线  贯穿的强调色细实线 + 实心强调色标签“我的线”（别的实心标签都是涨跌色或交易的蓝橙）
+   大事记    大周期转折处的小圆环（强调色，模拟数据上是次要色），高点在最高价上面、低点在最低价下面，不写字；有条目的环里带一个点
    交易时段  很淡的整列底色（亚洲 / 欧洲 / 美国各一种颜色），每段左上角一个小字；只在 15 分钟、1 小时周期画，默认关
    右侧所有价位标签统一由标签层绘制，自动上下错开，不再互相压住 */
 const TRC = [
@@ -395,6 +398,21 @@ function regOverlays() {
         ignoreEvent: true,
       },
     ];
+  });
+  /* 大事记的圆环（chron.js）：离K线的最高 / 最低价 20px，让开信号的小三角；可点 */
+  ov('fbChron', 2, ({ overlay, coordinates }) => {
+    const e = overlay.extendData,
+      { x } = coordinates[0],
+      y = coordinates[0].y + (e.hi ? -20 : 20),
+      fg = [
+        {
+          type: 'circle',
+          attrs: { x, y, r: 4.5 },
+          styles: { style: 'stroke_fill', color: e.bg, borderColor: e.color, borderSize: 1.5 },
+        },
+      ];
+    if (e.dot) fg.push({ type: 'circle', attrs: { x, y, r: 1.6 }, styles: { style: 'fill', color: e.color } });
+    return fg;
   });
   /* 圆点：高亮信号时标出指标上的触发点（如 MACD 柱转正处、RSI 回升处、EMA 金叉处），外圈半透明 */
   ov('fbDot', 2, ({ overlay, coordinates }) => {
@@ -930,6 +948,7 @@ function drawMarks(m) {
       lab(l.p, `我的线 ${f(l.p)}`, A, 'fill');
     });
   items.push(...evMarks());
+  items.push(...chronMarks());
   if (labs.length)
     items.push({
       name: 'fbLabels',

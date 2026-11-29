@@ -362,7 +362,7 @@ function evRisk() {
 /* ===== 事件页：工具栏 → 来源覆盖情况 → 下一个重要事件 → 官方数据 → 经济日历 → 新闻 ===== */
 function evPanel() {
   if (!LOCAL)
-    return `<div class="evoff"><b>经济日历与新闻：未覆盖</b><div class="mu sm">需要在本机运行代理（server 目录 npm start）后从 127.0.0.1 打开。本页没有检查经济日历和新闻，<b>不代表近期没有重要事件</b>。</div></div>`;
+    return `<div class="evoff"><b>经济日历与新闻：未覆盖</b><div class="mu sm">需要在本机运行代理（server 目录 npm start）后从 127.0.0.1 打开。本页没有检查经济日历和新闻，<b>不代表近期没有重要事件</b>。</div></div>${chronBlock()}`;
   const now = Date.now(),
     tools = `<div class="tbar">${chip('ev', '图上标注')}<span class="sp"></span><button class="chip" id="evr" title="重新拉取日历、官方数据与新闻">${EVL || NWL ? '<i class="spin"></i>' : ''}刷新</button></div>`;
   if (!EV || (!EV.events && !EV.err)) return tools + '<div class="empty"><i class="spin"></i>加载中…</div>';
@@ -482,6 +482,7 @@ ${more('怎么算的', `用 ${esc(EVS.src)}（${fmt('1d', EVS.from)} 起）。�
 ${study}
 ${blk('evd', `官方数据 <span class="mu">BLS${D.at ? ' · ' + fmt('1h', D.at) : ''}</span>`, dat + datNote)}
 ${blk('evc', `经济日历 <span class="n">${list.length}</span>`, cal)}
+${chronBlock()}
 ${blk('nws', `新闻 <span class="mu">${TOPN[nwTopic()]} · ${EVO.lang == 'zh' ? '中文' : 'English'}</span>`, nt + nws)}
 <p class="disc">新闻是第三方 RSS 标题，未经核实。事件不参与评分和情景；公布前后波动可能放大，不能据此判断涨跌方向。时间为本机时区。</p>
 ${more('数据从哪来', '日历来自 Forex Factory（第三方整理，预期值为该站汇总，只覆盖本周），并与 BLS、美联储的官方日程核对；BLS / FOMC 日程覆盖之后几个月。官方数据来自 BLS 公共 API。')}`;
