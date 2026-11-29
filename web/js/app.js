@@ -419,7 +419,7 @@ function setFocus(v) {
 }
 function init() {
   if (!window.klinecharts) {
-    stMsg('图表库加载失败，请检查网络后刷新');
+    stMsg('图表库没加载出来，刷新一下试试');
     return;
   }
   chart = klinecharts.init('chart');

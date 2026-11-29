@@ -18,7 +18,7 @@
 
 | 模块 | 说明 |
 |---|---|
-| K线图 | KLineChart 9.8.0（CDN引入），支持缩放、拖动、十字光标 |
+| K线图 | KLineChart 9.8.0（放在 web/vendor/klinecharts/，不从 CDN 加载），支持缩放、拖动、十字光标 |
 | 周期 | 15m / 1h / 4h / 1d / 1w / 1M，自上而下多周期分析与周期状态矩阵（3.5节，仅用模拟数据验证） |
 | 指标开关 | 主图MA、BOLL；副图VOL、MACD、RSI、KDJ |
 | 信号识别 | EMA金叉/死叉、MACD柱翻转、RSI超买超卖回归、看涨/看跌吞没、锤子线、射击之星、布林带突破 |
@@ -500,7 +500,7 @@ X:\Project\MarketLens\      （2026-10-24 由 FinBot 改名）
 
 ## 7. 已知限制
 
-- CDN引入KLineChart 9.8.0，加载失败时页面会提示；可改为本地 `klinecharts.min.js`
+- KLineChart 9.8.0 放在仓库里（web/vendor/klinecharts/，带它的 LICENSE 和 NOTICE，Apache-2.0），页面不依赖 CDN；升级时用 `npm pack klinecharts@<版本>` 取 dist/umd/klinecharts.min.js 换掉
 - 浏览器直连第三方接口会遇到跨域，且不能暴露密钥，所以真实行情必须经过本地代理
 - 模拟实时行情只是随机游走，仅用于演示界面
 - 信号与评分仅作辅助参考，不构成投资建议
