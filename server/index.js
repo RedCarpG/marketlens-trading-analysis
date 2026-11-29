@@ -10,6 +10,7 @@
    GET /api/fx?ccy=EUR|CNY                              → 汇率：1 美元 = ? 目标货币的日线与当前值（交易页金额换算用）
    GET /api/events/calendar                             → 经济日历（Forex Factory + BLS / 美联储官方日程）与 BLS 最新官方数据
    GET /api/events/news?topic=&lang=                    → 新闻（RSS，按主题和语言）
+   GET /api/newslog/days?topic=  /  GET /api/newslog?topic=&from=&to=   → 每天存下的新闻标题：哪几天有、某几天的标题（见 newslog.js）
    GET /api/cftc?code=                                  → CFTC 每周持仓报告里管理基金的多、空和总未平仓（见 cftc.js）
    GET /api/cirra/status                                → 桌宠 Cirra 开没开（见 cirra.js）
    POST /api/cirra/notify  { text, kind }               → 让 Cirra 把一条预警说出来
@@ -30,6 +31,7 @@ const { createAiLog, parseBias, cleanMeta } = require('./ailog');
 const { createJournal } = require('./journal');
 const { createPosWatch, parsePos } = require('./poswatch');
 const { createCftc, CODE: CFTC_CODE } = require('./cftc');
+const { createNewsLog, DAY_RE } = require('./newslog');
 
 const ROOT = path.resolve(__dirname, '..');
 function loadEnv(f) {
@@ -112,6 +114,8 @@ const TKEYS = !!(E.ETORO_TRADE_API_KEY && E.ETORO_TRADE_USER_KEY);
 const trader = createTrader({ apiKey: E.ETORO_TRADE_API_KEY, userKey: E.ETORO_TRADE_USER_KEY, baseUrl: E.ETORO_BASE_URL || 'https://public-api.etoro.com' });
 /* 经济日历与新闻：公开来源，不需要密钥；拉到的日历存在 var/events（EVENTS_DIR 可改位置） */
 const events = createEvents({ dir: E.EVENTS_DIR || path.join(ROOT, 'var', 'events'), ua: E.EVENTS_UA || undefined, blsKey: E.BLS_API_KEY || '', feeds: parseFeeds(E.NEWS_FEEDS) });
+/* 新闻标题存档：每次取到新闻顺手存一份，另外每 4 小时自己取一遍各主题（见 newslog.js）；存在 var/news（NEWS_LOG_DIR 可改位置），留两年 */
+const newsLog = createNewsLog({ dir: E.NEWS_LOG_DIR || path.join(ROOT, 'var', 'news') });
 /* CFTC 每周持仓报告：公开数据，不需要密钥；取来的存在 var/cftc（CFTC_DIR 可改位置），见 cftc.js */
 const cftc = createCftc({ dir: E.CFTC_DIR || path.join(ROOT, 'var', 'cftc') });
 /* 桌宠 Cirra：读她写的 endpoint 文件，把预警转给她的 /notify */
@@ -279,8 +283,16 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname === '/api/events/news') {
     const topic = u.searchParams.get('topic') || 'macro', lang = u.searchParams.get('lang') || 'zh';
     if (!TOPIC[topic] || !LANGS[lang]) return json(res, 400, { error: `topic 须为 ${Object.keys(TOPIC).join('/')}，lang 须为 ${Object.keys(LANGS).join('/')}` });
-    try { return json(res, 200, await events.news(topic, lang)); }
+    try { const r = await events.news(topic, lang); newsLog.add(topic, lang, r.items); return json(res, 200, r); }
     catch (e) { console.warn(`[news] ${e.message}`); return json(res, 502, { error: e.message }); }
+  }
+  /* 存下的新闻标题：/days 列出哪几天有、各几条；不带 /days 的给 from 到 to（含，最多 7 天）的标题 */
+  if (u.pathname === '/api/newslog/days' || u.pathname === '/api/newslog') {
+    const topic = u.searchParams.get('topic') || '', from = u.searchParams.get('from') || '', to = u.searchParams.get('to') || from;
+    if (!TOPIC[topic]) return json(res, 400, { error: `topic 须为 ${Object.keys(TOPIC).join('/')}` });
+    if (u.pathname.endsWith('/days')) return json(res, 200, { topic, keepDays: newsLog.keepDays, days: newsLog.days(topic) });
+    if (!DAY_RE.test(from) || !DAY_RE.test(to)) return json(res, 400, { error: 'from / to 须为 YYYY-MM-DD' });
+    return json(res, 200, { topic, days: newsLog.get(topic, from, to) });
   }
   /* CFTC 每周持仓：?code=6 位合约代码（黄金期货 088691）。取不到又没有存着的回 502；有存着的照回，带 err */
   if (u.pathname === '/api/cftc') {
@@ -382,6 +394,7 @@ server.listen(PORT, HOST, () => {
   const st = store.list();
   watch.start();
   posw.start();
+  newsLog.start({ topics: Object.keys(TOPIC), langs: Object.keys(LANGS), fetchNews: (t, l) => events.news(t, l) });
   const ps = posw.status();
   if (ps.on) console.log(`持仓看守：${ps.symbols.join('、')}（止损 / 止盈${ps.prefs.sl ? '说' : '不说'}，开仓体检${ps.prefs.ck ? '说' : '不说'}；在页面预警页的“页面关着也说”里改）`);
   console.log(`本地K线存储：${st.length ? st.map(s => `${s.instrumentId}/${s.interval} ${s.count}根`).join('，') : '暂无（打开页面后开始积累）'}`);
