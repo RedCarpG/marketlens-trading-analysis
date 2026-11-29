@@ -15,12 +15,16 @@ const SHORT = {
   收盘跌破布林下轨: '破下轨',
 };
 const KEYSIG = new Set(['金叉', '死叉', '破上轨', '破下轨']); // 这几类总是标出；其余信号只在靠近关键价位时标出
+/* “标注”菜单里的各项，按“离‘价格在哪’多近”排：前两组默认开着的是 sr、tr、ar、ev，其余默认关 */
 const MKN = {
+  sr: '最近的支撑阻力',
+  far: '其余的价位',
   hl: '前高前低',
-  sr: '支撑阻力',
+  tr: '我的持仓',
+  trc: '已平仓的交易',
   ar: '信号箭头',
+  at: '信号的字',
   pl: '情景',
-  tr: '我的交易',
   ev: '经济事件',
   ss: '交易时段',
 };
@@ -30,9 +34,12 @@ const SESSC = { asia: '#6f7ce8', eu: '#2fa8c2', us: '#d49a3a' };
 const SW = {
   hl: '<path d="M5 5h17" style="stroke:var(--dn);stroke-dasharray:1.5 3;stroke-width:1.5"/><path d="M5 1l3 4-3 4-3-4z" style="fill:var(--dn)"/>',
   sr: '<rect y="2" width="22" height="6" style="fill:var(--up);opacity:.25"/><path d="M0 5h22" style="stroke:var(--up);stroke-width:1.5"/>',
+  far: '<path d="M0 2h22M0 8h22" style="stroke:var(--up);stroke-width:1;opacity:.6"/>',
   ar: '<path d="M6 2l4 7H2z" style="fill:var(--up)"/><path d="M16 8l4-7h-8z" style="fill:var(--dn)"/>',
+  at: '<path d="M4 2l3 6H1z" style="fill:var(--up)"/><path d="M10 4h11M10 7.5h7" style="stroke:var(--mu);stroke-width:1.4"/>',
+  trc: '<path d="M3 8l12-5" style="stroke:var(--dn);stroke-width:1.5"/><circle cx="17" cy="2.6" r="2.2" style="fill:none;stroke:var(--dn);stroke-width:1.5"/><path d="M3 3l3 5H0z" style="fill:var(--ts)"/>',
   pl: '<rect x="1" width="21" height="5" style="fill:var(--up);opacity:.5"/><rect x="1" y="5" width="21" height="5" style="fill:var(--dn);opacity:.5"/><path d="M1 5h21" style="stroke:var(--ac);stroke-width:1.5"/>',
-  tr: '<path d="M5 2l4 7H1z" style="fill:var(--tb)"/><path d="M8 6l9-3" style="stroke:var(--up);stroke-width:1.5"/><circle cx="18.5" cy="3" r="2.2" style="fill:none;stroke:var(--up);stroke-width:1.5"/>',
+  tr: '<path d="M5 2l4 7H1z" style="fill:var(--tb)"/><path d="M7 5h15" style="stroke:var(--tb);stroke-width:2"/>',
   ev: '<path d="M8 0v10" style="stroke:var(--mu);stroke-dasharray:1.5 2;stroke-width:1.2"/><rect x="2" y="5.5" width="12" height="4.5" rx="1.5" style="fill:none;stroke:var(--mu);stroke-width:1.1"/>',
   ss: `<rect width="7" height="10" style="fill:${SESSC.asia};opacity:.45"/><rect x="7.5" width="6" height="10" style="fill:${SESSC.eu};opacity:.45"/><rect x="14" width="8" height="10" style="fill:${SESSC.us};opacity:.45"/>`,
 };
@@ -186,7 +193,8 @@ function regOverlays() {
         styles: { style: 'fill', color: e.color },
       },
     ];
-    if (!e.row || kept.some(k => k.q === e.row[e.row.length - 1]))
+    /* nt：不写字（“信号的字”关着，默认如此）。是什么信号在悬停卡和“近期信号”列表里，点三角也会写出来 */
+    if (!e.nt && (!e.row || kept.some(k => k.q === e.row[e.row.length - 1])))
       fg.push({
         type: 'text',
         attrs: { x, y: b + 2 * s, text: e.text, align: 'center', baseline: s > 0 ? 'top' : 'bottom' },
@@ -266,7 +274,8 @@ function regOverlays() {
   ov('fbEvent', 2, ({ overlay, coordinates, bounding, barSpace }) => {
     const e = overlay.extendData,
       x = coordinates[0].x,
-      edge = bounding.width - RIN - 8,
+      /* 窄屏的价格轴压在画布右边 70px 上（宽屏的已经算在 RIN 里），钉在右边的标签要让开它 */
+      edge = bounding.width - RIN - 8 - (WIDE() ? 0 : 70),
       off = e.pin && x > edge,
       fg = [],
       label = (lx, align, text) =>
@@ -290,6 +299,21 @@ function regOverlays() {
         });
     if (off) {
       label(edge, 'right', e.text + ' →');
+      return fg;
+    }
+    /* 已经公布的：只留一条淡淡的细线，不写标签、不铺竖带（是什么事件，鼠标移到那根K线上悬停卡里有，点这条线也会选中它）。
+       日线上一屏有好几次 FOMC，每次一个实心标签太抢眼；还没公布的才是“接下来有什么”，照旧画全 */
+    if (!e.fut) {
+      fg.push({
+        type: 'line',
+        attrs: {
+          coordinates: [
+            { x, y: 0 },
+            { x, y: bounding.height },
+          ],
+        },
+        styles: { style: 'dashed', dashedValue: [1.5, 4], size: 1, color: e.color + (e.top ? '77' : '55') },
+      });
       return fg;
     }
     if (e.top && barSpace)
@@ -702,7 +726,8 @@ function trMarks(t, open) {
         points: [{ timestamp: a, value: v }],
         extendData: { color: c, size: 1.5, dash: 'dashdot', ray: 1, tag },
       });
-      lab(v, `${n} ${f(v)} ≈${money(pAt(v))}`, c);
+      /* 窄屏右边的空白窄，止损止盈只写价位；碰到时大约盈亏多少在交易页那笔持仓里 */
+      lab(v, WIDE() ? `${n} ${f(v)} ≈${money(pAt(v))}` : `${n} ${f(v)}`, c);
     }
   });
   return { items, labs };
@@ -743,8 +768,13 @@ function drawMarks(m) {
     /* 价位标注：支撑阻力（挡回≥3次的画成区间）+ 当前及更大周期的前高/前低；同侧相距 0.3 ATR 内的合并成一条。
        标签写短（2026-11-27）：只写最大的那个周期，挡回次数写成“×N”，放得进最新K线右边的空白里、不盖住最新的K线；
        参与的全部周期在面板的“关键价位”里 */
-    if (MK.sr)
-      M.sup.concat(M.res).forEach(l =>
+    /* “最近的支撑阻力”只画现价上方、下方最近的各一条（分析页顶上“位置”那一块说的就是这两条）；
+       mainLv 挑出来的其余几条归“其余的价位”，默认不画 */
+    const nearL = [M.sup, M.res].map(a => [...a].sort((u, v) => Math.abs(u.p - now) - Math.abs(v.p - now))[0]);
+    M.sup
+      .concat(M.res)
+      .filter(l => (nearL.includes(l) ? MK.sr : MK.far))
+      .forEach(l =>
         pm.push({
           p: l.p,
           side: l.side,
@@ -837,6 +867,7 @@ function drawMarks(m) {
             color: g.dir > 0 ? U : D,
             tc: MU,
             text,
+            nt: !MK.at,
             row: arr
               .filter(q => q.g.i > g.i || q.g === g)
               .sort((u, v) => v.g.i - u.g.i || (v.g === g ? -1 : 1))
@@ -870,12 +901,9 @@ function drawMarks(m) {
           lab(g.tgt, `目标 ${f(g.tgt)}`, U, 'outline');
           lab(g.stop, `止损 ${f(g.stop)}`, D, 'outline');
         });
-    /* 我的交易：最近 60 笔已平仓（开平仓都在已加载数据范围内的），以及当前持仓和它们的止损/止盈 */
-    if (MK.tr && TR && TR.sym === cur.sym) {
-      const cl = TR.closed
-          .slice(-60)
-          .map(t => trMarks(t).items[0])
-          .filter(Boolean),
+    /* 我的交易：当前持仓和它们的止损/止盈（“我的持仓”）；最近 60 笔已平仓（开平仓都在已加载数据范围内的）归“已平仓的交易”，默认不画 */
+    if ((MK.tr || MK.trc) && TR && TR.sym === cur.sym) {
+      const cl = (MK.trc ? TR.closed.slice(-60) : []).map(t => trMarks(t).items[0]).filter(Boolean),
         all = cl
           .map((it, k) => ({
             id: k,
@@ -886,7 +914,7 @@ function drawMarks(m) {
           .reverse();
       cl.forEach((it, k) => Object.assign(it.extendData, { id: k, all }));
       items.push(...cl);
-      TR.open.forEach(p => {
+      (MK.tr ? TR.open : []).forEach(p => {
         const r = trMarks(p, 1);
         items.push(...r.items);
         labs.push(...r.labs);
@@ -912,6 +940,7 @@ function drawMarks(m) {
     theme,
     scheme,
     WIDE(),
+    MK.at,
     items.map(i => [i.name, i.points, i.extendData.text, i.extendData.labs && i.extendData.labs.map(l => l.text)]),
   ]);
   if (sig === ovSig) return;

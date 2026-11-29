@@ -187,7 +187,7 @@ function trPanel() {
           : fx.err
             ? `<div class="mnote sm">取不到${CCY[trCcy][0]}汇率：${fx.err}（按美元显示）</div>`
             : '',
-    tools = `<div class="tbar">${chip('tr', '图上显示')}<span class="sp"></span><button class="chip" id="trg" title="我的守则：自己定几条规矩，开仓时逐条对照">守则</button><button class="chip" id="trv" title="逐笔复盘：开仓时的大周期、入场位置、止损、情景、守则">复盘</button><button class="chip" id="trr" title="重新拉取交易记录">${TRL ? '<i class="spin"></i>' : ''}刷新</button></div>
+    tools = `<div class="tbar">${chip('tr', '图上画持仓')}${chip('trc', '画已平仓')}<span class="sp"></span><button class="chip" id="trg" title="我的守则：自己定几条规矩，开仓时逐条对照">守则</button><button class="chip" id="trv" title="逐笔复盘：开仓时的大周期、入场位置、止损、情景、守则">复盘</button><button class="chip" id="trr" title="重新拉取交易记录">${TRL ? '<i class="spin"></i>' : ''}刷新</button></div>
 <div class="tbar trcy"><span class="mu sm">金额币种</span>${ccySeg}</div>${fxNote}`;
   /* 模拟交易标明来源，免得误认为真实账户 */
   const demo =

@@ -320,7 +320,30 @@ function evHover(b) {
     .concat(es.length > 4 ? `<div class="mu">另有 ${es.length - 4} 项</div>` : '');
 }
 
-/* ===== 分析页评分卡里的事件提示：24 小时内有相关货币的高影响事件（或 1 小时内刚公布）时提醒；没有覆盖时写明“未覆盖” ===== */
+/* ===== 分析页“位置”卡片最下面一行：下一个重要事件是什么、什么时候、还有多久（相关货币的高影响事件）。
+   24 小时内的加重（琥珀色 + ⚠）；一小时内刚公布的写“刚公布”。没有日历时照实写原因。点它去事件页 ===== */
+function evNext() {
+  const row = (cls, html, tip) =>
+    `<div class="prow pev${cls}" data-go="ev" title="${tip || '点一下看经济日历'}"><span class="pk">下一个重要事件</span><span class="pv">${html}</span></div>`;
+  if (!LOCAL) return row(' off', '演示页没有经济日历', '经济日历要在本机运行 MarketLens 才有');
+  if (!EV) return '';
+  if (!EV.events) return row(' off', `日历没取到${EV.err ? '：' + esc(evErr(EV.err)) : ''}`);
+  const now = Date.now(),
+    es = EV.events.filter(e => evHot(e) && e.ts > now - 36e5).sort((a, b) => a.ts - b.ts);
+  if (!es.length) return row(' off', '日历里暂时没有');
+  const ts = es[0].ts,
+    d = ts - now,
+    ns = [...new Set(es.filter(e => e.ts == ts).map(evShort))],
+    nm = esc(ns.slice(0, 2).join('、')) + (ns.length > 2 ? ` 等 ${ns.length} 项` : '');
+  return d <= 0
+    ? row(' soon', `${nm} 刚公布（${evAgo(-d)}）`)
+    : row(
+        d < 24 * 36e5 ? ' soon' : '',
+        `${d < 24 * 36e5 ? '⚠ ' : ''}<b>${nm}</b> ${evDay(ts).replace(' · ', ' ')} ${evTime(ts)}<small>还有 ${evLeft(d)}</small>`
+      );
+}
+
+/* ===== 分析页评分卡里的事件提示（评分卡放回最上面时才用，见 panel.js 的 HERO_SCORE）：24 小时内有相关货币的高影响事件（或 1 小时内刚公布）时提醒；没有覆盖时写明“未覆盖” ===== */
 function evRisk() {
   if (!LOCAL) return '<div class="evw off" data-go="ev">经济日历：未覆盖（需本地代理）</div>';
   if (!EV) return '';
