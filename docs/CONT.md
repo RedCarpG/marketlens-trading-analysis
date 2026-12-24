@@ -100,7 +100,7 @@ marketlens-core 0.3.0（2026-11-27，已提交推送，发了 Release core-v0.3.
 
 插件 marketlens 1.4.0（2026-11-28，cirra-plugins 本地 DEV，合并提交 b9f9572，没有推送）：每句话带上时间。用户问“行情更新要不要带时间，好知道是将要发生、已经发生还是正在发生”，定的规矩是时态要从句子本身看得出来，不靠她是什么时候说的（免打扰、专注、不在时通知会攒着补说；Yahoo 的行情本身晚约 10 分钟）。做法：BLS 新数据正文里写公布的钟点（从日历里对应的事件取，对不上用另一种不带钟点的台词 data.untimed）；到了价位、情景、早上的位置、页面转来的预警在气泡的来源旁边那行灰字（PluginEvent.detail，不念）里写几点看到的 / 转来的；几条合成一句改成插件自己合（mergeMarket），攒了两分钟以上的各带钟点；聊天工具问价格、位置的回复里写几点查的。将来的事（还有多久公布、早上播报）没动。cirra.api 提到 1.6，权限没变；插件测试 73 项。细节和验收在 cirra-plugins 的 docs/marketlens.md §10。没在真的 Cirra 里看过灰字和补说的样子。
 
-插件 marketlens 1.5.0（2026-11-28，cirra-plugins 本地 DEV，合并提交 0f8c3cd，后面一个 lockfile 小提交 7c4bdee；没有推送）：价位这类通知（她自己看到的价位和情景、早上的位置、页面转来的预警）下面多一个“打开 MarketLens”的链接，只在 MarketLens 开着时给；点了浏览器打开页面，停在那个品种和周期上。为此 MarketLens 页面加了地址后面的 `#品种/周期`（web/js/app.js 开头的 HASH，SPEC 3.3.21；只在打开时看一次，不改上次看的品种）。用户还想要“或者打开 Cirra 小窗”：做不了，气泡下面的链接插件只能给网页地址；给主线的提案（链接多一种“点了开插件自己的小窗”）写在 cirra-plugins 的 docs/marketlens.md §11，等用户定要不要在主线做。插件测试 75 项。MarketLens 这边改了 web/js/app.js、SPEC、CONT，还没提交。
+插件 marketlens 1.5.0（2026-11-28，cirra-plugins 本地 DEV，合并提交 0f8c3cd，后面一个 lockfile 小提交 7c4bdee；没有推送）：价位这类通知（她自己看到的价位和情景、早上的位置、页面转来的预警）下面多一个“打开 MarketLens”的链接，只在 MarketLens 开着时给；点了浏览器打开页面，停在那个品种和周期上。为此 MarketLens 页面加了地址后面的 `#品种/周期`（web/js/app.js 开头的 HASH，SPEC 3.3.21；只在打开时看一次，不改上次看的品种）。用户还想要“或者打开 Cirra 小窗”：做不了，气泡下面的链接插件只能给网页地址；给主线的提案（链接多一种“点了开插件自己的小窗”）写在 cirra-plugins 的 docs/marketlens.md §11，等用户定要不要在主线做。插件测试 75 项。MarketLens 这边改了 web/js/app.js、SPEC、CONT（2026-12-24 提交，PR #3）。
 
 “开行情卡”的链接（2026-11-28，用户定了在主线做）：
 - Cirra 主线（X:\Project\Cirra\cirra-deskpet，本地 DEV 合并提交 638e8324，接口 1.43，没有推送）：插件通知的链接多一种 `{ label, window }`，点了开这个插件自己的小窗。借的是气泡上已有的“点了交回后台”的按钮（action 写成 plugin-window:<插件>:<小窗>，是哪个插件由主线写进去，点的时候再查一遍），前端只多认一个图标。代码在 sidecar/src/plugins/event-link.ts，文档在它的 docs/plugins.md §9.48。测试有单元的、进程级的；sidecar/dist 已重新编译。
@@ -119,6 +119,8 @@ marketlens-core 0.3.0（2026-11-27，已提交推送，发了 Release core-v0.3.
 待定：Binance适配器是否需要验证；v0.3中未写入项目说明的内容（手动ChatGPT分析包、SQLite留痕）是否还要。（经济日历与新闻的真实联调已于 2026-11-26 通过；DATA_VALIDATION.md 已归档。）GitHub：当前仓库 https://github.com/RedCarpG/marketlens-trading-analysis（公开；2026-10-24 由 web-trading-MarketLens-app 改名；命名：全小写连字符，品牌名 + 用途；main），.env、server/node_modules、work/ 均未上传。
 
 第一眼减负（2026-11-29，云端会话，分支 claude/first-glance，没合 main，等你看图验收；细节见 SPEC 3.3.20，截图在 docs/img/first-glance/）：打开页面先看清位置——分析页最上面换成“位置”（最近的支撑和阻力、各周期方向、下一个重要事件），评分降成“情景和规则评分”块里的一行（你定了留在这里；想放回最上面是 panel.js 的 `HERO_SCORE`）；“位置”里有持仓时带一行我的持仓、ATR 后面带波动状态；图上默认只画最近的支撑阻力各一条和自己的持仓，其余在“标注”菜单里；指标默认 EMA 20 / 50 + 成交量，开关会记住；自选默认收着；字号四档、颜色五种；窄屏顶栏三行。页面文字 631 → 414 字、分析页不用滚动。KLineChart 放进了仓库（路线图 E3，ROADMAP 里那两处还没划掉，那个文件不在这次的写入范围）。没验证的：真实行情和持仓下的样子。`npx prettier --check web` 还报 6 个文件（4 个在 web/js/core/，另外是 journal.js、review-ui.js），都是这次之前就有、这次没碰的。
+
+讲盘面（2026-12-24，PR #3）：marketlens-core 0.4.0 加 `watchPoints`（四条固定规则挑出要留意的地方），开放 `volState`、`volText`，给 Cirra 插件 marketlens 1.18.0 的聊天工具 `market_brief` 用（cirra-plugins 的 docs/marketlens.md §13）。页面没有变。见 SPEC 第 11 节末尾。
 
 环境：Node v24.22.1（2026-11-26 核对；此前为 v18.14.0）、Python 3.10.1、Git 2.35.1、Docker 26.0.0。
 

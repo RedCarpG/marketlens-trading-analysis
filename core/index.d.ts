@@ -123,6 +123,40 @@ export interface StateFacts {
  */
 export function describeState(o: Analysis & { name: string; dp?: number }): { text: string; lines: string[]; facts: StateFacts };
 
+/** watchPoints 挑出来的一条：trend 周期方向相反、near 贴着关键价位、event 快公布数据、vol 波动偏大。 */
+export interface WatchPoint {
+  k: 'trend' | 'near' | 'event' | 'vol';
+  text: string;
+}
+/**
+ * 按固定规则挑出这会儿要留意的地方（0.4.0 起）：各周期有偏多也有偏空；离关键价位不到 0.5 个 ATR；24 小时内有重要事件；ATR 高于过去一年 80% 的时候。
+ * 门槛没有回测过，只列事实，不说会往哪走。events 由调用方挑好（哪些货币、多重要）。
+ */
+export function watchPoints(o: {
+  facts: StateFacts;
+  vol?: VolState | null;
+  events?: { ts: number; name: string }[];
+  now: number;
+  dp?: number;
+}): WatchPoint[];
+
+/** 当前 ATR(14) 在过去一年里排在哪（0.4.0 起）。 */
+export interface VolState {
+  atr: number;
+  /** 比了几根、其中几根比现在小、百分比（取整）。 */
+  n: number;
+  below: number;
+  pct: number;
+  /** 够不够一年；不够时 days 是实际比了多少天。 */
+  full: boolean;
+  days: number;
+  from: number;
+}
+/** candles 要是已收盘的（先过 closed()），旧到新；能比的不到 10 根返回 null。 */
+export function volState(candles: Candle[], n?: number): VolState | null;
+/** 写成一句：“日线 ATR 105.14，过去一年里比 82% 的时候大”。 */
+export function volText(v: VolState, o: { T: Tf; dp?: number }): string;
+
 /** 分析包的输入，见 web/js/core/aipack.js 开头的说明。 */
 export interface PackInput {
   item: { sym: string; name: string; p: number; source: string };

@@ -1,6 +1,7 @@
-/* 给页面以外的调用方（本地代理、Cirra 插件）的两个入口（纯计算）：
+/* 给页面以外的调用方（本地代理、Cirra 插件）的三个入口（纯计算）：
    analyzeCandles  从各周期K线直接得到分析，不用自己拼 ctx 和 analyzeMTF；
    describeState   把分析压成几句只有事实的话（各周期方向、现价离最近的关键价位多远），给 AI 或语音用。
+   watchPoints     按固定规则挑出这会儿要留意的地方（周期方向相反、贴着价位、快公布数据、波动偏大）。
    describeState 故意不带评分、结论和情景：这些规则回测没有可靠优势（docs/BACKTEST.md），说出来容易被当成买卖建议 */
 
 /* all：{ 周期: K线数组（旧到新，最后一根可以没收盘） }，要有 tf 本身，更大的周期有几个算几个；
@@ -59,4 +60,34 @@ function describeState(o) {
     lines,
     facts: { tf, px, atr: x, trend, support: fact(sup), resistance: fact(res), asof: m.t.asof },
   };
+}
+
+/* 要留意的地方（0.4.0 起，Cirra“讲盘面”用）。四条固定规则，门槛是先定的起点，没有回测过，用过再调：
+     trend  各周期里有偏多也有偏空（K线偏少、数据不足的周期不算，震荡不算反向）
+     near   离最近的关键支撑或阻力不到 WATCH_NEAR 个 ATR
+     event  WATCH_SOON 小时内有重要事件（哪些算重要由调用方挑好）
+     vol    ATR 比过去一年 WATCH_VOL% 以上的时候大；能比的不到 20 根不说
+   只列事实，不说会往哪走。o：{ facts（describeState 的）, vol（volState 的结果，可为 null）, events [{ ts, name }], now, dp }
+   返回 [{ k, text }]，一条都没有时是空数组 */
+const WATCH_NEAR = 0.5,
+  WATCH_SOON = 24,
+  WATCH_VOL = 80;
+function watchPoints({ facts, vol = null, events = [], now, dp = 2 }) {
+  const out = [],
+    names = b => facts.trend.filter(t => t.ok && t.bias === b).map(t => TFN[t.tf]).join('、'),
+    up = names(1),
+    down = names(-1);
+  if (up && down) out.push({ k: 'trend', text: `各周期方向不一致：${up}偏多，${down}偏空` });
+  for (const [l, word] of [
+    [facts.support, '支撑'],
+    [facts.resistance, '阻力'],
+  ]) {
+    /* facts 里的 atr 取过整，这里用原始价格算 */
+    const d = l && facts.atr > 0 ? Math.abs(l.price - facts.px) / facts.atr : null;
+    if (d != null && d < WATCH_NEAR) out.push({ k: 'near', text: `现价离${word} ${l.price.toFixed(dp)} 很近，不到 ${WATCH_NEAR} 个 ATR` });
+  }
+  const soon = events.filter(e => e.ts > now && e.ts - now <= WATCH_SOON * 36e5);
+  if (soon.length) out.push({ k: 'event', text: `${WATCH_SOON} 小时内要公布：${[...new Set(soon.map(e => e.name))].join('、')}` });
+  if (vol && vol.n >= 20 && (vol.below / vol.n) * 100 > WATCH_VOL) out.push({ k: 'vol', text: `波动比平常大：${volText(vol, { T: facts.tf, dp })}` });
+  return out;
 }
