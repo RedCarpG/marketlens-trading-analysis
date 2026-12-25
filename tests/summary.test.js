@@ -109,3 +109,58 @@ test('describeState：小数位按 dp', () => {
     d = describeState({ ...analyzeCandles('1d', eur), name: '欧元/美元', dp: 5 });
   assert.match(d.lines[0], /现价 1\.\d{5}。$/);
 });
+
+/* watchPoints：四条规则各自的边界 */
+const watchPoints = get('watchPoints');
+const T0 = Date.UTC(2026, 11, 24, 12);
+const factsOf = (trend, o = {}) => ({
+  tf: '1d',
+  px: 3500,
+  atr: 100,
+  trend: trend.map(([tf, bias, ok = true]) => ({ tf, bias, ok })),
+  support: null,
+  resistance: null,
+  asof: T0,
+  ...o,
+});
+const keys = o => plain(watchPoints({ now: T0, ...o })).map(p => p.k);
+
+test('watchPoints：周期方向相反才提；震荡、K线偏少、数据不足的不算', () => {
+  const got = plain(watchPoints({ now: T0, facts: factsOf([['1M', 1], ['1w', -1], ['1d', -1]]) }));
+  assert.deepEqual(got, [{ k: 'trend', text: '各周期方向不一致：月线偏多，周线、日线偏空' }]);
+  assert.deepEqual(keys({ facts: factsOf([['1M', 1], ['1w', 0], ['1d', 1]]) }), []);
+  assert.deepEqual(keys({ facts: factsOf([['1M', 1, false], ['1w', null], ['1d', -1]]) }), []);
+});
+
+test('watchPoints：离关键价位不到 0.5 个 ATR 才提，用原始价格算（不用取过整的距离）', () => {
+  const lv = price => ({ price, tfs: ['1d'], touch: 2, atr: +(Math.abs(price - 3500) / 100).toFixed(1) });
+  assert.match(plain(watchPoints({ now: T0, facts: factsOf([], { support: lv(3454) }) }))[0].text, /离支撑 3454\.00 很近/);
+  assert.deepEqual(keys({ facts: factsOf([], { support: lv(3450), resistance: lv(3551) }) }), []);
+  assert.deepEqual(keys({ facts: factsOf([], { support: lv(3460), resistance: lv(3540) }) }), ['near', 'near']);
+  /* K线不够、没有 ATR 时不提 */
+  assert.deepEqual(keys({ facts: factsOf([], { atr: null, support: lv(3499) }) }), []);
+});
+
+test('watchPoints：24 小时内的事件，过去的和更远的不算，同名的只写一次', () => {
+  const at = (h, name) => ({ ts: T0 + h * 36e5, name });
+  const got = plain(watchPoints({ now: T0, facts: factsOf([]), events: [at(-1, '旧的'), at(2, '非农'), at(2, '非农'), at(24, 'CPI'), at(25, 'FOMC')] }));
+  assert.deepEqual(got, [{ k: 'event', text: '24 小时内要公布：非农、CPI' }]);
+});
+
+test('watchPoints：波动高于 80% 的时候才提；正好 80%、比的根数太少不提', () => {
+  const v = (below, n) => ({ atr: 100, n, below, pct: Math.round((below / n) * 100), full: true, days: 365, from: 0 });
+  assert.match(plain(watchPoints({ now: T0, facts: factsOf([]), vol: v(82, 100) }))[0].text, /^波动比平常大：日线 ATR 100\.00，过去一年里比 82% 的时候大$/);
+  assert.deepEqual(keys({ facts: factsOf([]), vol: v(80, 100) }), []);
+  assert.deepEqual(keys({ facts: factsOf([]), vol: v(19, 19) }), []);
+  assert.deepEqual(keys({ facts: factsOf([]), vol: null }), []);
+});
+
+test('watchPoints：真的分析结果直接传得进去，不带买卖用语', () => {
+  for (const tf of TFS) {
+    const a = analyzeCandles(tf, all),
+      { facts } = describeState({ ...a, name: '黄金 GC' }),
+      vol = get('volState')(get('closed')(tf, all[tf]));
+    for (const p of watchPoints({ facts, vol, now: NOW, events: [{ ts: NOW + 36e5, name: '非农' }] }))
+      assert.doesNotMatch(p.text, /做多|做空|买入|卖出|建议|入场|止损|目标|评分|看涨|看跌/, tf);
+  }
+});

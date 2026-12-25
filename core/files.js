@@ -41,12 +41,15 @@ const API = [
   'mainLv',
   // 给 AI 和语音的文字
   'describeState',
+  'watchPoints',
   'buildPack',
   'packPrompt',
   // 预警的判定与句子
   'alCheck',
   'alText',
-  // 情境（0.3.0 起）：相关品种最近动了多少、和它同向还是反向；期货持仓（CFTC 每周报告）的净多和排位
+  // 情境（0.3.0 起）：波动状态（0.4.0 起）；相关品种最近动了多少、和它同向还是反向；期货持仓（CFTC 每周报告）的净多和排位
+  'volState',
+  'volText',
   'relRow',
   'relText',
   'relChg',

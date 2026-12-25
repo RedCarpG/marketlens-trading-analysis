@@ -1,9 +1,21 @@
 /* 全局状态、主题、数据加载与页面初始化（最后加载） */
 /* ===== 界面 ===== */
-/* 默认品种：上次选的；否则经本地代理打开时用 eToro GOLD，其他情况（GitHub Pages、直接打开文件）用模拟 GC */
+/* 地址后面可以带品种和周期：http://127.0.0.1:8787/#GOLD/1h（Cirra 气泡上“打开 MarketLens”的链接用，SPEC 3.3.21）。
+   品种认自选列表里的代码，也认它在各数据服务里的代码（GC=F 就是黄金）；不认识的、没写的照旧。只在打开页面时看一次 */
+const HASH = (() => {
+  try {
+    const [s, f] = decodeURIComponent(location.hash.slice(1)).split('/');
+    const it = s ? WL.find(w => w.sym == s || Object.values(w.srcs || {}).includes(s)) : null;
+    /* 真实品种要经本地代理；公开演示页上只认模拟品种 */
+    return { it: it && (LOCAL || it.src == 'demo') ? it : null, tf: TFS.includes(f) ? f : null };
+  } catch (_) {
+    return {};
+  }
+})();
+/* 默认品种：地址里写的；否则上次选的；否则经本地代理打开时用 eToro GOLD，其他情况（GitHub Pages、直接打开文件）用模拟 GC */
 let chart,
-  cur = WL.find(w => w.sym == LS.get('sym')) || (LOCAL ? WL[0] : WL.find(w => w.src == 'demo')),
-  tf = '1d',
+  cur = HASH.it || WL.find(w => w.sym == LS.get('sym')) || (LOCAL ? WL[0] : WL.find(w => w.src == 'demo')),
+  tf = HASH.tf || '1d',
   bars = [],
   ALL = {},
   C = {},
@@ -695,6 +707,8 @@ function init() {
   if (AL.on) setLive(1);
   initPanel();
   wl();
+  /* 地址里带了周期：把周期按钮也点亮 */
+  if (tf != '1d') setTfBtn(tf);
   load();
   loadSources();
   loadEvents();
