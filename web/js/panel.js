@@ -210,11 +210,11 @@ function posCard(m) {
         ? `<button class="pe ${side > 0 ? 'lo' : 'hi'}${hlSel === 'l|' + l.price ? ' on' : ''}" data-key="l|${l.price}" data-lv="${l.price}" title="${side > 0 ? '下方最近的支撑' : '上方最近的阻力'}（${l.tfs.join('·')}${l.touch >= 2 ? `，挡回 ${l.touch} 次` : ''}）。点一下在图上标出来"><small>${side > 0 ? '支撑' : '阻力'}</small><b style="color:${dc(side)}">${f(l.price)}</b><small>${l.atr <= 0.15 ? `就在附近 · ${pct(l)}` : `${side > 0 ? '下方' : '上方'} ${l.atr.toFixed(1)} ATR · ${pct(l)}`}</small></button>`
         : `<span class="pe ${side > 0 ? 'lo' : 'hi'} none"><small>${side > 0 ? '支撑' : '阻力'}</small><b class="mu">—</b><small>${side > 0 ? '下方' : '上方'}没有算出来</small></span>`;
   return `<section class="pos">
-<div class="hrow phd"><span class="lbl">位置</span><span class="mu sm" title="ATR：${TFN[tf]}一根K线平常的波动，下面的距离都拿它当尺子。${vs ? '后半句是它和' + vs[1] + '的 ATR 比，只说波动大小，不说方向' : ''}">${TFN[tf]} · ATR ${f(F.atr)}${vs ? ' · ' + vs[0] : ''}</span></div>
+<div class="hrow phd"><span class="lbl">位置</span><span class="mu sm" title="ATR：${TFN[tf]}一根K线平常的波动，下面的距离都拿它当尺子。${vs ? '后半句是它和' + vs[1] + '的 ATR 比，只说波动大小，不说方向' : ''}"><span>${TFN[tf]} · ATR ${f(F.atr)}</span>${vs ? `<span>${vs[0]}</span>` : ''}</span></div>
 <div class="prg${lo ? '' : ' nolo'}${hi ? '' : ' nohi'}" title="圆点是现价 ${f(px)}，两头是下方最近的支撑和上方最近的阻力"><i style="left:${at.toFixed(1)}%"></i></div>
 <div class="pes">${end(lo, 1)}${end(hi, -1)}</div>
 ${posMine(px, F.atr)}
-<div class="prow"><span class="pk" title="按 EMA20 / EMA50 判断，图上默认画着这两条">各周期方向</span><span class="ptr">${F.trend.map(t => `<span${t.tf == tf ? ' class="cur"' : ''}><i style="background:${t.bias == null ? 'var(--bd)' : dc(t.bias)}"></i>${TFN[t.tf]} ${t.bias == null ? '数据不足' : BT[t.bias]}</span>`).join('')}</span></div>
+<div class="prow ptw"><span class="pk" title="按 EMA20 / EMA50 判断，图上默认画着这两条">各周期方向</span><span class="ptr">${F.trend.map(t => `<span${t.tf == tf ? ' class="cur"' : ''}><i style="background:${t.bias == null ? 'var(--bd)' : dc(t.bias)}"></i>${TFN[t.tf]} ${t.bias == null ? '数据不足' : BT[t.bias]}</span>`).join('')}</span></div>
 ${evNext()}
 </section>`;
 }

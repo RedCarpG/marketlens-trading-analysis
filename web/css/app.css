@@ -3478,9 +3478,82 @@ body:not(.wcol) .sym::after {
   row-gap: 0;
 }
 .phd .mu {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 8px;
   margin-left: auto;
   text-align: right;
 }
+/* 两段各自不断开（“1 小时 · ATR 8.02”和“高于…的时候”），放不下时整段换行，不会只剩一个字在下一行 */
+.phd .mu > span {
+  white-space: nowrap;
+}
+/* “各周期方向”：标题一行，下面三列对齐（最多六个周期，两行）。原来靠右折行，周期多时参差不齐 */
+.prow.ptw {
+  flex-direction: column;
+  gap: 4px;
+}
+.ptw .ptr {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px 8px;
+  width: 100%;
+  margin-left: 0;
+}
+/* 只有图标的小按钮（交易页的刷新）：和旁边的字一样高，图标不跟着“没选中”变淡 */
+.chip.ico {
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  justify-content: center;
+}
+.chip.ico svg {
+  opacity: 1;
+}
+.chip.ico .spin {
+  width: 10px;
+  height: 10px;
+}
 .pes + .prow {
   margin-top: 6px;
+}
+
+/* ===== 2026-12-25 界面整理 =====
+   中等宽度（901–1240px，比如半屏窗口、小笔记本）顶栏原来会把“标注”或设置齿轮单独挤到第二行。
+   先收紧间距、去掉分隔线；再窄（≤1100px）省掉涨跌额（留涨跌幅）、“指标”“标注”上的数字和“实时”两个字（留圆点，悬停有说明），保持一行 */
+@media (min-width: 901px) and (max-width: 1240px) {
+  .top {
+    gap: 6px;
+    padding-left: 10px;
+  }
+  .top .tsep {
+    display: none;
+  }
+  .brand {
+    margin-right: 0;
+  }
+  #tfs button {
+    padding: 3px 7px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  #st .chg i,
+  #insb .cnt,
+  #mksb .cnt,
+  #lv span {
+    display: none;
+  }
+  #lv {
+    padding-inline: 9px;
+  }
+}
+/* 交易页工具条五个按钮排成一行（原来“刷新”单独掉到第二行） */
+.tbar {
+  gap: 6px 5px;
+}
+@media (min-width: 901px) and (max-width: 1000px) {
+  .brand {
+    display: none;
+  }
 }

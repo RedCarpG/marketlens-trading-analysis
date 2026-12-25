@@ -134,8 +134,9 @@ function regOverlays() {
         styles: { ...TXT, color: e.color },
         ignoreEvent: true,
       });
-    /* tag：线起点处的小实心标记（如 SL / TP） */
-    if (e.tag)
+    /* tag：线起点处的小实心标记（如 SL / TP）。起点离右边太近时（刚开的仓），标记会落在右侧价位标签底下、互相压住，
+       这时不画：那条线自己的标签（宽 e.lw）已经写着“止损 / 止盈” */
+    if (e.tag && x0 + 36 < bounding.width - RIN - (WIDE() ? 0 : 70) - (e.lw || 0))
       fg.push({
         type: 'text',
         attrs: { x: x0 + 8, y, text: e.tag, align: 'left', baseline: 'middle' },
@@ -593,14 +594,15 @@ function regOverlays() {
       { type: 'polygon', attrs: { coordinates: tri(x, y, e.buy) }, styles: { style: 'fill', color: e.color } },
     ];
   });
-  /* 右侧标签层：所有价位标签在此统一绘制。按 y 排序后上下推开至少 18px（先向下推、超出底部再向上收；最下面 30px 留给经济事件的标签），被推开的用细线连回原价位。
+  /* 右侧标签层：所有价位标签在此统一绘制。按 y 排序后上下推开（间距见 G，标签之间留 2px 缝；先向下推、超出底部再向上收；最下面 30px 留给经济事件的标签），被推开的用细线连回原价位。
    右侧面板展开时价格轴左移 RIN，标签跟着贴在价格轴左边（线条仍延伸到面板下面）。
-   样式：plain=纯文字（半透明底），outline=空心框，fill=实心框 */
+   样式：plain=纯文字（垫一块接近不透明的面板色，和实心、空心标签一样高），outline=空心框，fill=实心框 */
   ov('fbLabels', 2, ({ overlay, coordinates, bounding }) => {
     const e = overlay.extendData,
       h = bounding.height,
       w = bounding.width - RIN,
-      G = 18,
+      /* 相邻标签的中心至少隔这么远：标签高度（13px 字约 19，11px 字约 16）再留 2px 缝，挤在一起时也分得清是几条 */
+      G = e.small ? 18 : 21,
       L = e.labs
         .map((l, i) => ({ ...l, y: coordinates[i].y }))
         .filter(l => l.y >= -2 && l.y <= h + 2)
@@ -619,7 +621,7 @@ function regOverlays() {
             ? { ...pad, color: '#fff', backgroundColor: l.color }
             : l.kind == 'outline'
               ? { ...pad, color: l.color, backgroundColor: e.bg, borderColor: l.color, borderSize: 1 }
-              : { color: l.color, backgroundColor: e.bg + 'cc', paddingLeft: 2, paddingRight: 2 },
+              : { ...pad, color: l.color, backgroundColor: e.bg + 'e6' },
         fg = [];
       if (Math.abs(l.ay - l.y) > 2)
         fg.push({
@@ -723,13 +725,14 @@ function trMarks(t, open) {
         ],
         extendData: { color: c },
       });
+      /* 窄屏右边的空白窄，止损止盈只写价位；碰到时大约盈亏多少在交易页那笔持仓里 */
+      const text = WIDE() ? `${n} ${f(v)} ≈${money(pAt(v))}` : `${n} ${f(v)}`;
       items.push({
         name: 'fbLine',
         points: [{ timestamp: a, value: v }],
-        extendData: { color: c, size: 1.5, dash: 'dashdot', ray: 1, tag },
+        extendData: { color: c, size: 1.5, dash: 'dashdot', ray: 1, tag, lw: txtW(text, WIDE() ? 13 : 11) + 20 },
       });
-      /* 窄屏右边的空白窄，止损止盈只写价位；碰到时大约盈亏多少在交易页那笔持仓里 */
-      lab(v, WIDE() ? `${n} ${f(v)} ≈${money(pAt(v))}` : `${n} ${f(v)}`, c);
+      lab(v, text, c);
     }
   });
   return { items, labs };
