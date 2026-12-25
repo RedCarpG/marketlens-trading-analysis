@@ -8,8 +8,8 @@
 ## 本地运行（含实时行情与个人交易记录）
 
 1. 复制 `.env.example` 为 `.env`，填入行情数据服务的只读 API 密钥（不需要任何写权限；`.env` 不入 Git）。
-2. `cd server && npm install && npm start`
-3. 浏览器打开 http://127.0.0.1:8787/
+2. 在 `server` 里执行一次 `npm install`
+3. Windows 上双击根目录的“启动 MarketLens.cmd”：没开着就在后台启动，再用浏览器打开页面。别的系统在 `server` 里 `npm start`，再打开 http://127.0.0.1:8787/
 
 本地代理只监听本机，只托管 `web/` 下的页面，密钥只保存在本机；说明见 [server/README.md](server/README.md)。不填密钥也能启动，模拟数据、CSV 导入、公开行情和经济日历与新闻照常可用。经济日历与新闻需经本地代理获取，演示页上显示“未覆盖”。
 
@@ -22,5 +22,5 @@
 - `server/` 本地代理（Node.js：行情与实时推送、交易记录、本地K线存储、经济日历与新闻）
 - `tests/` `npm test`（Node 自带 node:test）
 - `core/` 把 `web/js/core/` 打成 `marketlens-core` 包给别的程序用（[core/README.md](core/README.md)）；页面和代理直接用源码，不需要构建
-- `tools/` 回测与导入历史数据的命令行；`autostart.ps1` 让代理在 Windows 登录后自己在后台启动（见 server/README.md）
+- `tools/` 回测与导入历史数据的命令行；`autostart.ps1` 在 Windows 上打开、启停 MarketLens，也能设成登录后自己启动（见 server/README.md）
 - `docs/SPEC.md` 规格与设计记录；`docs/CONT.md` 进度记录；`docs/ROADMAP.md` 路线图

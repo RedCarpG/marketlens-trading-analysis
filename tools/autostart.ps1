@@ -1,5 +1,7 @@
-# MarketLens proxy autostart (Windows). ASCII only: Windows PowerShell 5.1 misreads UTF-8 without BOM.
+# MarketLens proxy on Windows: open, start, stop, autostart. ASCII only: Windows PowerShell 5.1 misreads UTF-8 without BOM.
 #
+#   powershell -File tools\autostart.ps1 open      start it if it is not running, then open the page in the browser
+#                                                 (the double-click launcher in the repo root does this)
 #   powershell -File tools\autostart.ps1 install   start the proxy at every sign-in (hidden) and start it now
 #   powershell -File tools\autostart.ps1 remove    undo install (does not stop a running proxy)
 #   powershell -File tools\autostart.ps1 start     start it now, hidden
@@ -8,7 +10,7 @@
 #
 # install only puts one shortcut in your Startup folder (shell:startup); nothing else on the system changes.
 # Output of the hidden proxy goes to var\proxy.log and var\proxy.err.log (overwritten at each start).
-param([ValidateSet('install', 'remove', 'start', 'stop', 'status')][string]$Action = 'status')
+param([ValidateSet('open', 'install', 'remove', 'start', 'stop', 'status')][string]$Action = 'status')
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -36,6 +38,10 @@ function Get-ProxyProcess {
   $null
 }
 
+function Test-Installed {
+  if (-not (Test-Path (Join-Path $server 'node_modules'))) { throw "Run 'npm install' in server\ first." }
+}
+
 function Start-Proxy {
   if (Get-NetTCPConnection -LocalPort (Get-ProxyPort) -State Listen -ErrorAction SilentlyContinue) {
     Write-Output "Port $(Get-ProxyPort) is already in use: the proxy is probably running."
@@ -49,8 +55,23 @@ function Start-Proxy {
 }
 
 switch ($Action) {
+  'open' {
+    $port = Get-ProxyPort
+    if (-not (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) {
+      Test-Installed
+      Start-Proxy
+      # Listening usually takes a second or two; give up after 20 s and show what it said.
+      for ($i = 0; $i -lt 40 -and -not (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
+    }
+    if (-not (Get-ProxyProcess)) {
+      $err = Join-Path $var 'proxy.err.log'
+      if (Test-Path $err) { Get-Content $err -Encoding UTF8 -TotalCount 15 }
+      throw "MarketLens did not start on port $port."
+    }
+    Start-Process "http://127.0.0.1:$port/"
+  }
   'install' {
-    if (-not (Test-Path (Join-Path $server 'node_modules'))) { throw "Run 'npm install' in server\ first." }
+    Test-Installed
     $ps = (Get-Command powershell).Source
     $shell = New-Object -ComObject WScript.Shell
     $s = $shell.CreateShortcut($link)
