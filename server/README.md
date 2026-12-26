@@ -10,9 +10,15 @@
 
 不填密钥也能启动：模拟、CSV、Binance、Yahoo、本地历史、经济日历与新闻照常可用，eToro 数据服务返回 503。
 
+### 双击打开（Windows）
+
+双击根目录的“启动 MarketLens.cmd”：没开着就在后台启动，再用浏览器打开页面；已经开着就只打开页面。窗口关掉后它还在后台运行，停止用 `powershell -File tools\autostart.ps1 stop`。想放在桌面，就给这个文件建一个快捷方式。
+
+桌宠 Cirra 的行情插件也能启动、关闭、重启和更新它，不管是谁启动的；Cirra 退出后它照样运行。
+
 ### 开机自启（Windows，可选）
 
-桌宠 Cirra 的行情提醒和问答都要代理在跑。让它登录后自己在后台启动：
+不用 Cirra、又想让它登录后自己在后台启动：
 
 ```powershell
 powershell -File tools\autostart.ps1 install

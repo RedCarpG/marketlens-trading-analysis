@@ -55,6 +55,7 @@ test('打出来的包和源码（vm 加载）算出的结果一样：分析、�
           return plain({
             m: a.m,
             say: c.describeState({ ...a, name: it.name, dp: it.p }),
+            watch: c.watchPoints({ facts: c.describeState({ ...a, name: it.name, dp: it.p }).facts, vol: c.volState(c.closed(tf, all[tf])), now: 1795000000000, events: [{ ts: 1795000000000 + 36e5, name: '非农' }], dp: it.p }),
             arm: st,
             hits,
             text: near ? c.alText({ type: 'lv', l: near }, { sym: it.sym, name: it.name, T: tf, px: a.px, dp: it.p }) : null,
