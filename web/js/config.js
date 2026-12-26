@@ -65,18 +65,24 @@ const LS = {
      “前高前低”回到新的默认（关），新加的三项（其余的价位、已平仓的交易、信号的字）没存过，自然是默认（关）；
    - 分析页各块的开合（blk）：以前块一画出来就会被记成“开着”，所以存着的多半不是自己点的，分析页的几块回到新的默认，
      别的页（交易、事件、预警）的不动；
-   - 自选开合（wlCol）、面板开合、主题、配色都不动。之后再点的照常记住 */
-const UIV = 2;
-if (LS.get('uiv', 1) < UIV) {
-  const mk = LS.get('marks', null),
-    bk = LS.get('blk', null);
-  if (mk) {
-    delete mk.hl;
-    LS.set('marks', mk);
+   - 自选开合（wlCol）、面板开合、主题、配色都不动。之后再点的照常记住
+   2026-12-26（第 3 版）排版改成“图优先”：右侧面板默认收成一列图标，“位置”摘要挪到底部一行。存过“面板展开”的浏览器回到新的默认（收起）一次，
+   之后自己点开的照常记住 */
+const UIV = 3;
+{
+  const v = LS.get('uiv', 1);
+  if (v < 2) {
+    const mk = LS.get('marks', null),
+      bk = LS.get('blk', null);
+    if (mk) {
+      delete mk.hl;
+      LS.set('marks', mk);
+    }
+    if (bk) {
+      ['why', 'sc', 'lv', 'sg', 'kv', 'rel', 'cot', 'ss', 'ai'].forEach(k => delete bk[k]);
+      LS.set('blk', bk);
+    }
   }
-  if (bk) {
-    ['why', 'sc', 'lv', 'sg', 'kv', 'rel', 'cot', 'ss', 'ai'].forEach(k => delete bk[k]);
-    LS.set('blk', bk);
-  }
-  LS.set('uiv', UIV);
+  if (v < 3) LS.set('pnCol', 1);
+  if (v < UIV) LS.set('uiv', UIV);
 }

@@ -709,7 +709,7 @@ body.focus .top:hover ~ #focx {
   position: fixed;
   z-index: 9;
   top: 45%;
-  left: calc(var(--L) + (100vw - var(--L) - var(--R)) / 2);
+  left: calc(var(--L) + (100vw - var(--L) - var(--R) - var(--dr)) / 2);
   transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
@@ -927,7 +927,7 @@ details[open]::details-content {
   position: fixed;
   z-index: 9;
   top: calc(var(--tbh) + 16px);
-  right: calc(var(--R) + 72px);
+  right: calc(var(--dr) + var(--R) + 72px);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -3478,9 +3478,256 @@ body:not(.wcol) .sym::after {
   row-gap: 0;
 }
 .phd .mu {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 8px;
   margin-left: auto;
   text-align: right;
 }
+/* 两段各自不断开（“1 小时 · ATR 8.02”和“高于…的时候”），放不下时整段换行，不会只剩一个字在下一行 */
+.phd .mu > span {
+  white-space: nowrap;
+}
+/* “各周期方向”：标题一行，下面三列对齐（最多六个周期，两行）。原来靠右折行，周期多时参差不齐 */
+.prow.ptw {
+  flex-direction: column;
+  gap: 4px;
+}
+.ptw .ptr {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px 8px;
+  width: 100%;
+  margin-left: 0;
+}
+/* 只有图标的小按钮（交易页的刷新）：和旁边的字一样高，图标不跟着“没选中”变淡 */
+.chip.ico {
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  justify-content: center;
+}
+.chip.ico svg {
+  opacity: 1;
+}
+.chip.ico .spin {
+  width: 10px;
+  height: 10px;
+}
 .pes + .prow {
   margin-top: 6px;
+}
+
+/* ===== 2026-12-25 界面整理 =====
+   中等宽度（901–1240px，比如半屏窗口、小笔记本）顶栏原来会把“标注”或设置齿轮单独挤到第二行。
+   先收紧间距、去掉分隔线；再窄（≤1100px）省掉涨跌额（留涨跌幅）、“指标”“标注”上的数字和“实时”两个字（留圆点，悬停有说明），保持一行 */
+@media (min-width: 901px) and (max-width: 1240px) {
+  .top {
+    gap: 6px;
+    padding-left: 10px;
+  }
+  .top .tsep {
+    display: none;
+  }
+  .brand {
+    margin-right: 0;
+  }
+  #tfs button {
+    padding: 3px 7px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  #st .chg i,
+  #insb .cnt,
+  #mksb .cnt,
+  #lv span {
+    display: none;
+  }
+  #lv {
+    padding-inline: 9px;
+  }
+}
+/* 交易页工具条五个按钮排成一行（原来“刷新”单独掉到第二行） */
+.tbar {
+  gap: 6px 5px;
+}
+@media (min-width: 901px) and (max-width: 1000px) {
+  .brand {
+    display: none;
+  }
+}
+
+/* ===== 排版：图优先（2026-12-26，用户从三个方向里选的 B） =====
+   宽屏：顶栏贴顶、右侧面板贴右（默认收成一列图标，点图标展开）、底部一行摘要（#sum：位置、我的持仓、各周期方向、下一个重要事件），
+   K线只画在剩下的区域里，不再被半透明的面板盖着。脚本写入 --dr（右侧停靠占的宽度）和 --sth（底部摘要的高度）。
+   左侧自选、悬停信息卡、选中项提示仍然浮在图上；专注模式下三样都收走，K线铺满。窄屏不变（摘要在分析页最上面） */
+:root {
+  --dr: 0px;
+  --sth: 0px;
+}
+#sum {
+  display: none;
+}
+@media (min-width: 901px) {
+  .top.glass,
+  .top.glass:hover,
+  #pn.glass,
+  #pn.glass:hover,
+  #rail.glass,
+  #rail.glass:hover {
+    background: var(--pn);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .top {
+    top: 0;
+    left: 0;
+    right: 0;
+    border-width: 0 0 1px;
+  }
+  #chart {
+    top: var(--tbh);
+    right: var(--dr);
+    bottom: var(--sth);
+  }
+  body.focus #chart {
+    top: 0;
+  }
+  .yax {
+    background: var(--bg);
+  }
+  #pn,
+  #rail {
+    top: var(--tbh);
+    right: 0;
+    bottom: 0;
+    border-width: 0 0 0 1px;
+  }
+  #rail {
+    padding: 8px 6px;
+  }
+  #wlp,
+  #wlr {
+    top: calc(var(--tbh) + 8px);
+  }
+  #sum {
+    display: block;
+    position: fixed;
+    z-index: 9;
+    left: 0;
+    right: var(--dr);
+    bottom: 0;
+    overflow: hidden;
+    background: var(--pn);
+    border-top: 1px solid var(--bd);
+    container-type: inline-size;
+    transition:
+      transform 0.34s var(--ease),
+      opacity 0.26s var(--ease);
+  }
+  #sum:empty {
+    display: none;
+  }
+  body.focus #sum {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(100%);
+  }
+  /* 一行：位置（标题 + 波动状态）｜支撑 ── 现价刻度 ── 阻力｜我的持仓｜各周期方向｜下一个重要事件 */
+  #sum .pos {
+    display: flex;
+    align-items: center;
+    min-height: 68px;
+    padding: 8px 18px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  #sum .phd {
+    flex: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    margin-right: 18px;
+  }
+  #sum .phd .mu {
+    flex-direction: column;
+    align-items: flex-start;
+    margin: 0;
+    font-size: var(--f1);
+    text-align: left;
+  }
+  #sum .pes {
+    display: contents;
+  }
+  #sum .pe {
+    flex: none;
+    padding: 2px 6px;
+  }
+  #sum .pe.lo {
+    order: 1;
+  }
+  #sum .prg {
+    order: 2;
+    flex: 1;
+    min-width: 90px;
+    margin: 0 12px;
+  }
+  #sum .pe.hi {
+    order: 3;
+  }
+  #sum .prow {
+    order: 4;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-start;
+    align-self: stretch;
+    justify-content: center;
+    gap: 3px;
+    margin: 2px 0 2px 18px;
+    padding: 0 0 0 18px;
+    border-top: 0;
+    border-left: 1px solid color-mix(in srgb, var(--bd) 70%, transparent);
+  }
+  #sum .prow .pv {
+    margin: 0;
+    text-align: left;
+  }
+  #sum .ptw .ptr {
+    width: auto;
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+    gap: 2px 14px;
+  }
+  /* 放不下时从不要紧的省起：先是“位置”标题和波动状态那句（“关键数值”里有），再把刻度条缩成一小段（两头的数还在），
+     然后是下一个事件（事件页有），最后是各周期方向（顶栏“周期”按钮上的圆点就是它） */
+  @container (max-width: 1300px) {
+    #sum .phd {
+      display: none;
+    }
+  }
+  @container (max-width: 1120px) {
+    #sum .prg {
+      flex: 0 0 28px;
+      min-width: 0;
+      margin: 0 4px;
+    }
+    #sum .prow {
+      margin-left: 12px;
+      padding-left: 12px;
+    }
+  }
+  @container (max-width: 1000px) {
+    #sum .prow.pev:not(.pmy) {
+      display: none;
+    }
+  }
+  @container (max-width: 820px) {
+    #sum .prow.ptw {
+      display: none;
+    }
+  }
 }

@@ -28,7 +28,7 @@ let chart,
   theme = LS.get('theme', 'dark'),
   MK = { sr: 1, far: 0, hl: 0, tr: 1, trc: 0, ar: 1, at: 0, pl: 0, ev: 1, ...LS.get('marks', {}) },
   /* PCOL：右侧面板收起成图标条；WCOL：左侧自选收起成竖窄条（都记在本地）；FOCUS：专注模式（只看K线，不记） */
-  PCOL = LS.get('pnCol', 0),
+  PCOL = LS.get('pnCol', 1),
   /* 自选第一次打开时先收着（宽屏、窄屏都是），不盖K线；点顶栏的品种名展开。收着时不再留左边那条竖窄条 */
   WCOL = LS.get('wlCol', 1),
   FOCUS = 0,
@@ -352,8 +352,12 @@ function wl() {
    safeL / safeR / safeT：K线可见区域到图表容器左、右、上边的距离（像素），高亮定位、悬停信息卡按它们避让 */
 const WIDE = () => matchMedia('(min-width:901px)').matches;
 const safeL = () => (!WIDE() || FOCUS || WCOL ? 0 : $('#wlp').getBoundingClientRect().width + 16);
-const safeR = () => (!WIDE() || FOCUS ? 0 : (PCOL ? $('#rail') : $('#pn')).getBoundingClientRect().width + 16);
-const safeT = () => (!WIDE() || FOCUS ? 0 : $('.top').offsetHeight + 8);
+/* 2026-12-26 起顶栏、右侧面板、底部摘要都停靠在K线外面（见 dockR / layout），K线上方和右边不再有东西盖着，所以这两个恒为 0；
+   函数留着：高亮定位、悬停信息卡、图例都按它们避让，以后再有浮在图上的东西改这里就行 */
+const safeR = () => 0;
+const safeT = () => 0;
+/* 右侧停靠占用的宽度：面板展开时是面板，收起时是那一列图标；专注模式和窄屏为 0 */
+const dockR = () => (!WIDE() || FOCUS ? 0 : (PCOL ? $('#rail') : $('#pn')).getBoundingClientRect().width);
 let gapTop = 0;
 function layout() {
   const rt = document.documentElement.style,
@@ -362,13 +366,15 @@ function layout() {
   rt.setProperty('--tbh', tb + 'px');
   rt.setProperty('--L', safeL() + 'px');
   rt.setProperty('--R', R + 'px');
+  rt.setProperty('--dr', dockR() + 'px');
+  rt.setProperty('--sth', (!WIDE() || FOCUS ? 0 : $('#sum').offsetHeight) + 'px');
   if (!chart) return;
   axisCls();
   setRin(R);
-  /* 留白按顶栏高度算，与是否专注模式无关：进出专注模式时K线不跳动。
+  /* 主图上方留 40px 给图例（顶栏已经不压在图上，不用再按顶栏高度留）。
      图表库的 gap.top 是价格范围的比例：要让上方空出 M 像素，比例 = (M/h)(1+下方比例)/(1−M/h) */
   const h = chart.getSize('candle_pane').height,
-    M = tb + 8 + 40,
+    M = 40,
     g = WIDE() && h > M * 2 ? Math.max(0.2, ((M / h) * 1.1) / (1 - M / h)) : 0.2;
   if (Math.abs(g - gapTop) > 0.005) {
     gapTop = g;
@@ -499,6 +505,8 @@ function init() {
     legend();
   }).observe($('#chart'));
   new ResizeObserver(() => layout()).observe($('.top'));
+  /* 底部摘要的高度变了（比如各周期方向从一行变两行、没数据时整条收起），K线区域跟着让 */
+  new ResizeObserver(() => layout()).observe($('#sum'));
   /* 自选：点一项切换品种；顶栏的品种名、自选标题的按钮、收起后的竖窄条都可开合自选 */
   $('#wl').onclick = e => {
     const b = e.target.closest('[data-k]');
@@ -696,7 +704,14 @@ function init() {
     });
     e.target.value = '';
   };
+  let wasWide = WIDE();
   addEventListener('resize', () => {
+    /* 跨过宽屏 / 窄屏的分界：“位置”摘要要换地方（底部一行 ↔ 分析页最上面），重画一次面板 */
+    if (wasWide != WIDE()) {
+      wasWide = WIDE();
+      if (bars.length) refresh();
+      layout();
+    }
     fitChart();
     chart.resize();
     segInd($('#tfs'));

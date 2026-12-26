@@ -68,6 +68,8 @@ function refresh() {
         }
       });
   morph(pane('an'), m ? anPanel(m) : '<div class="empty">已收盘K线不足 60 根，无法分析</div>');
+  /* 宽屏：“位置”摘要在页面底部那一行（#sum），面板收着也看得见；窄屏在分析页最上面（anPanel 里） */
+  morph($('#sum'), m && WIDE() ? posCard(m) : '');
   if (hasTr()) morph(pane('tr'), trPanel());
   morph(pane('ev'), evPanel());
   morph(pane('al'), alPanel());
@@ -158,7 +160,9 @@ ${m.why.length ? more(`评分怎么来的（${m.why.length} 条）`, `<ul class=
 <div class="lbl" style="margin-top:10px">多周期结论</div><div class="chain">${ch}</div>
 ${evRisk()}
 </section>`
-      : posCard(m);
+      : WIDE()
+        ? ''
+        : posCard(m);
   return `${hero}
 ${blk('lv', `<span title="${tf} 和更大周期的价位，每行写着来自哪些周期">关键价位</span>`, keys, chip('far', '全画到图上'))}
 ${blk('sc', `情景和规则评分 <span class="mu">${tf} · 纯K线</span>`, (HERO_SCORE ? '' : scoreRow) + scn, chip('pl', '图上') + '<button class="chip" id="btgo" title="用当前品种的历史K线回测情景、信号和评分（B）">回测</button>', 0)}
@@ -210,11 +214,11 @@ function posCard(m) {
         ? `<button class="pe ${side > 0 ? 'lo' : 'hi'}${hlSel === 'l|' + l.price ? ' on' : ''}" data-key="l|${l.price}" data-lv="${l.price}" title="${side > 0 ? '下方最近的支撑' : '上方最近的阻力'}（${l.tfs.join('·')}${l.touch >= 2 ? `，挡回 ${l.touch} 次` : ''}）。点一下在图上标出来"><small>${side > 0 ? '支撑' : '阻力'}</small><b style="color:${dc(side)}">${f(l.price)}</b><small>${l.atr <= 0.15 ? `就在附近 · ${pct(l)}` : `${side > 0 ? '下方' : '上方'} ${l.atr.toFixed(1)} ATR · ${pct(l)}`}</small></button>`
         : `<span class="pe ${side > 0 ? 'lo' : 'hi'} none"><small>${side > 0 ? '支撑' : '阻力'}</small><b class="mu">—</b><small>${side > 0 ? '下方' : '上方'}没有算出来</small></span>`;
   return `<section class="pos">
-<div class="hrow phd"><span class="lbl">位置</span><span class="mu sm" title="ATR：${TFN[tf]}一根K线平常的波动，下面的距离都拿它当尺子。${vs ? '后半句是它和' + vs[1] + '的 ATR 比，只说波动大小，不说方向' : ''}">${TFN[tf]} · ATR ${f(F.atr)}${vs ? ' · ' + vs[0] : ''}</span></div>
+<div class="hrow phd"><span class="lbl">位置</span><span class="mu sm" title="ATR：${TFN[tf]}一根K线平常的波动，下面的距离都拿它当尺子。${vs ? '后半句是它和' + vs[1] + '的 ATR 比，只说波动大小，不说方向' : ''}"><span>${TFN[tf]} · ATR ${f(F.atr)}</span>${vs ? `<span>${vs[0]}</span>` : ''}</span></div>
 <div class="prg${lo ? '' : ' nolo'}${hi ? '' : ' nohi'}" title="圆点是现价 ${f(px)}，两头是下方最近的支撑和上方最近的阻力"><i style="left:${at.toFixed(1)}%"></i></div>
 <div class="pes">${end(lo, 1)}${end(hi, -1)}</div>
 ${posMine(px, F.atr)}
-<div class="prow"><span class="pk" title="按 EMA20 / EMA50 判断，图上默认画着这两条">各周期方向</span><span class="ptr">${F.trend.map(t => `<span${t.tf == tf ? ' class="cur"' : ''}><i style="background:${t.bias == null ? 'var(--bd)' : dc(t.bias)}"></i>${TFN[t.tf]} ${t.bias == null ? '数据不足' : BT[t.bias]}</span>`).join('')}</span></div>
+<div class="prow ptw"><span class="pk" title="按 EMA20 / EMA50 判断，图上默认画着这两条">各周期方向</span><span class="ptr">${F.trend.map(t => `<span${t.tf == tf ? ' class="cur"' : ''}><i style="background:${t.bias == null ? 'var(--bd)' : dc(t.bias)}"></i>${TFN[t.tf]} ${t.bias == null ? '数据不足' : BT[t.bias]}</span>`).join('')}</span></div>
 ${evNext()}
 </section>`;
 }
@@ -521,6 +525,15 @@ function initPanel() {
     },
     true
   );
+  /* 底部摘要：点支撑 / 阻力在图上标出来；点“我的持仓”“下一个重要事件”展开面板到那一页 */
+  $('#sum').addEventListener('click', e => {
+    let x;
+    if ((x = e.target.closest('.pe[data-lv]'))) return lastM && hlLevel(lastM.L.find(l => l.p == +x.dataset.lv));
+    if ((x = e.target.closest('[data-go]'))) {
+      setPcol(0);
+      setTab(x.dataset.go);
+    }
+  });
   /* 周期矩阵在顶栏下拉里：点一行切换周期并收起 */
   $('#mx').addEventListener('click', e => {
     const r = e.target.closest('tr[data-f]');

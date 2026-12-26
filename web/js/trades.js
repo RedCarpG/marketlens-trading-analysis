@@ -187,7 +187,7 @@ function trPanel() {
           : fx.err
             ? `<div class="mnote sm">取不到${CCY[trCcy][0]}汇率：${fx.err}（按美元显示）</div>`
             : '',
-    tools = `<div class="tbar">${chip('tr', '图上画持仓')}${chip('trc', '画已平仓')}<span class="sp"></span><button class="chip" id="trg" title="我的守则：自己定几条规矩，开仓时逐条对照">守则</button><button class="chip" id="trv" title="逐笔复盘：开仓时的大周期、入场位置、止损、情景、守则">复盘</button><button class="chip" id="trr" title="重新拉取交易记录">${TRL ? '<i class="spin"></i>' : ''}刷新</button></div>
+    tools = `<div class="tbar">${chip('tr', '画持仓')}${chip('trc', '画已平仓')}<span class="sp"></span><button class="chip" id="trg" title="我的守则：自己定几条规矩，开仓时逐条对照">守则</button><button class="chip" id="trv" title="逐笔复盘：开仓时的大周期、入场位置、止损、情景、守则">复盘</button><button class="chip ico" id="trr" title="刷新：重新拉取交易记录" aria-label="刷新交易记录">${TRL ? '<i class="spin"></i>' : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.3L20 15.5M20 20v-4.5h-4.5"/></svg>'}</button></div>
 <div class="tbar trcy"><span class="mu sm">金额币种</span>${ccySeg}</div>${fxNote}`;
   /* 模拟交易标明来源，免得误认为真实账户 */
   const demo =
