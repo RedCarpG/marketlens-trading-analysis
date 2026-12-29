@@ -75,7 +75,7 @@ function describeState(o) {
      candle  scenarios 在价位上找到了同方向、仍有效（已触发，没止损没到目标）的触发K线 → ok，这时 place 用它所在的价位、也算 ok；
              价位到了还没有 → wait；价位没到 → no
    n 是满足了几项；plan 是那次触发的入场 / 止损 / 目标 / 盈亏比（没有触发时为 null）。
-   ENTRY_NEAR 是先定的起点，没有回测过。情景规则本身回测没有可靠优势（docs/BACKTEST.md），这里只是换个摆法，不是新的信号。
+   ENTRY_NEAR 换成 0.3–2 都没有差别；三项凑齐以后入场也不比同方向随便入场好（docs/BACKTEST.md 第 20 节），这里只是换个摆法，不是信号。
    o：analyzeCandles 的返回值（要 tf、m、px）。m 为空时返回 null */
 const ENTRY_NEAR = 0.6;
 function entryCheck(o) {
