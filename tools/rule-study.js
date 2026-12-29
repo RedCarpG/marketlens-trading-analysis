@@ -11,6 +11,8 @@ const [btSim, btCount, BT_COSTS] = ['btSim', 'btCount', 'BT_COSTS'].map(get);
 const UP = { '1h': '1d', '4h': '1d', '1d': '1w' }; // 大周期方向看哪个周期
 const EXITS = { trail: { tgtR: 0, trail: 3, hold: 100 }, fixed: { tgtR: 2, hold: 50 } };
 const DRAWS = 20;
+/* 量偏差用的随机行情每份至少四年：对照在同一年里挑，行情不满一年时窗口变窄，偏差会量大（1h 用 4000 根时是 −0.06，四年时是 −0.03） */
+const BIAS_N = { '1d': 4000, '4h': 8766, '1h': 35064 };
 const rng = seed => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -197,7 +199,7 @@ function main() {
   console.log(fin ? `最后检验（后段），${want.length} 条，区间下沿按单边 ${(q * 100).toFixed(2)}%` : '前段');
   for (const tf of ['1d', '4h', '1h']) {
     if (want && !want.some(w => w.endsWith('/' + tf))) continue;
-    const b0 = bias(tf, +arg('seeds', 24), 4000),
+    const b0 = bias(tf, +arg('seeds', 48), BIAS_N[tf]),
       A = [
         ['黄金', part.gold[tf], BT_COSTS.gold],
         ['比特币', part.btc, BT_COSTS.btc],
