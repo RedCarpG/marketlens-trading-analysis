@@ -433,7 +433,8 @@ function regOverlays() {
       },
       {
         type: 'text',
-        attrs: { x: hi.x, y: hi.y - 12, text: e.text, align: 'center', baseline: 'bottom' },
+        /* 字往左写：右边是价位标签 */
+        attrs: { x: hi.x + w / 2, y: hi.y - 12, text: e.text, align: 'right', baseline: 'bottom' },
         styles: {
           ...TXT,
           color: e.bg || '#fff',
@@ -474,23 +475,34 @@ function regOverlays() {
         styles: { style: 'solid', size: 1.5, color: e.color },
         ignoreEvent: true,
       },
-      {
-        type: 'text',
-        attrs: { x: x0 + 4, y: en.y + (up ? 4 : -4), text: e.text, align: 'left', baseline: up ? 'top' : 'bottom' },
-        styles: {
-          ...TXT,
-          color: e.color,
-          backgroundColor: e.bg,
-          borderColor: e.color,
-          borderSize: 1,
-          borderRadius: 3,
-          paddingLeft: 4,
-          paddingRight: 4,
-          paddingTop: 2,
-          paddingBottom: 2,
-        },
-        ignoreEvent: true,
-      },
+      /* 右边放不下（会被价位标签压住）时不写：做多还是做空、盈亏比在条件单和“情景”里都有 */
+      ...(x0 + 4 + txtW(e.text, 13) + 10 < bounding.width - RIN - (WIDE() ? 0 : 70) - e.lw
+        ? [
+            {
+              type: 'text',
+              attrs: {
+                x: x0 + 4,
+                y: en.y + (up ? 4 : -4),
+                text: e.text,
+                align: 'left',
+                baseline: up ? 'top' : 'bottom',
+              },
+              styles: {
+                ...TXT,
+                color: e.color,
+                backgroundColor: e.bg,
+                borderColor: e.color,
+                borderSize: 1,
+                borderRadius: 3,
+                paddingLeft: 4,
+                paddingRight: 4,
+                paddingTop: 2,
+                paddingBottom: 2,
+              },
+              ignoreEvent: true,
+            },
+          ]
+        : []),
     ];
   });
   /* 我的已平仓交易：开仓三角（买▲在价下、卖▼在价上）→ 按盈亏着色的实线 → 平仓空心圆 + 实心盈亏标签 */
@@ -625,8 +637,9 @@ function regOverlays() {
       { type: 'polygon', attrs: { coordinates: tri(x, y, e.buy) }, styles: { style: 'fill', color: e.color } },
     ];
   });
-  /* 右侧标签层：所有价位标签在此统一绘制。按 y 排序后上下推开（间距见 G，标签之间留 2px 缝；先向下推、超出底部再向上收；最下面 30px 留给经济事件的标签），被推开的用细线连回原价位。
-   右侧面板展开时价格轴左移 RIN，标签跟着贴在价格轴左边（线条仍延伸到面板下面）。
+  /* 右侧标签层：所有价位标签在此统一绘制。排布在 lablay.js 的 layLabels：挤在一起时居中散开，
+     还挤就先收起支撑阻力的字，再收入场参考；标签之间留 2px 缝，最下面 30px 留给经济事件的标签）。
+     右侧面板展开时价格轴左移 RIN，标签跟着贴在价格轴左边（线条仍延伸到面板下面）。
    样式：plain=纯文字（垫一块接近不透明的面板色，和实心、空心标签一样高），outline=空心框，fill=实心框 */
   ov('fbLabels', 2, ({ overlay, coordinates, bounding }) => {
     const e = overlay.extendData,
@@ -634,17 +647,10 @@ function regOverlays() {
       w = bounding.width - RIN,
       /* 相邻标签的中心至少隔这么远：标签高度（13px 字约 19，11px 字约 16）再留 2px 缝，挤在一起时也分得清是几条 */
       G = e.small ? 18 : 21,
-      L = e.labs
-        .map((l, i) => ({ ...l, y: coordinates[i].y }))
-        .filter(l => l.y >= -2 && l.y <= h + 2)
-        .sort((a, b) => a.y - b.y);
-    L.forEach((l, i) => {
-      l.ay = Math.max(l.y, i ? L[i - 1].ay + G : 8);
-    });
-    for (let i = L.length - 1; i >= 0; i--) {
-      const lim = i == L.length - 1 ? h - 30 : L[i + 1].ay - G;
-      if (L[i].ay > lim) L[i].ay = lim;
-    }
+      L = layLabels(
+        e.labs.map((l, i) => ({ ...l, y: coordinates[i].y })).filter(l => l.y >= -2 && l.y <= h + 2),
+        { G, lo: 8, hi: h - 30 }
+      );
     const pad = { paddingLeft: 4, paddingRight: 4, paddingTop: 1, paddingBottom: 1, borderRadius: 3 };
     return L.flatMap(l => {
       const st =
@@ -705,7 +711,7 @@ function trMarks(t, open) {
     now = bars[bars.length - 1].close,
     items = [],
     labs = [],
-    lab = (v, text, color) => labs.push({ v, text, color, kind: 'fill' });
+    lab = (v, text, color) => labs.push({ v, text, color, kind: 'fill', pri: 3 });
   if (!open) {
     const a = snapTs(t.openTs),
       b = snapTs(t.closeTs);
@@ -740,7 +746,7 @@ function trMarks(t, open) {
   });
   lab(
     t.openRate,
-    `${t.isBuy ? '多' : '空'} @${f(t.openRate)}${t.pnl != null ? ' ' + money(t.pnl) : ''}`,
+    `${t.isBuy ? '多' : '空'} @${f(t.openRate)}${t.pnl != null && WIDE() ? ' ' + money(t.pnl) : ''}`,
     t.pnl == null ? (t.isBuy ? TB : TS) : t.pnl >= 0 ? U : D
   );
   [
@@ -795,7 +801,7 @@ function drawMarks(m) {
     MU = cssv('--mu'),
     [TB, TS] = TRC[DARK[theme] ? 1 : 0],
     ts = bars.length ? bars[bars.length - 1].timestamp : 0,
-    lab = (v, text, color, kind = 'plain') => labs.push({ v, text, color, kind });
+    lab = (v, text, color, kind = 'plain', pri = 0) => labs.push({ v, text, color, kind, pri });
   if (m) {
     const now = bars.length ? bars[bars.length - 1].close : m.t.a.c,
       x = m.t.a.a,
@@ -947,11 +953,13 @@ function drawMarks(m) {
               loss: D,
               bg: BG,
               text: `${g.kind}${g.dir > 0 ? '做多' : '做空'} · 1:${g.rr.toFixed(1)}`,
+              lw: txtW(`参考入场 ${f(g.entry)}`, WIDE() ? 13 : 11) + 20,
             },
           });
-          lab(g.entry, `入场 ${f(g.entry)}`, A, 'outline');
-          lab(g.tgt, `目标 ${f(g.tgt)}`, U, 'outline');
-          lab(g.stop, `止损 ${f(g.stop)}`, D, 'outline');
+          /* 写“参考”：和我自己持仓的止损止盈分得开 */
+          lab(g.entry, `参考入场 ${f(g.entry)}`, A, 'outline', 1);
+          lab(g.tgt, `参考目标 ${f(g.tgt)}`, U, 'outline', 2);
+          lab(g.stop, `参考止损 ${f(g.stop)}`, D, 'outline', 2);
         });
     /* 我的交易：当前持仓和它们的止损/止盈（“我的持仓”）；最近 60 笔已平仓（开平仓都在已加载数据范围内的）归“已平仓的交易”，默认不画 */
     if ((MK.tr || MK.trc) && TR && TR.sym === cur.sym) {
@@ -977,7 +985,7 @@ function drawMarks(m) {
   if (bars.length && cur.src != 'csv')
     myLines().forEach(l => {
       items.push({ name: 'fbLine', points: [{ timestamp: ts, value: l.p }], extendData: { color: A, size: 1 } });
-      lab(l.p, `我的线 ${f(l.p)}`, A, 'fill');
+      lab(l.p, `我的线 ${f(l.p)}`, A, 'fill', 3);
     });
   items.push(...evMarks());
   if (labs.length)
