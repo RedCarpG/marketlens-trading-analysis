@@ -3914,7 +3914,7 @@ button.est:hover .et,
   color: var(--mu);
 }
 .enote {
-  margin: 8px 0 0;
+  margin: 0 0 10px;
   line-height: 1.5;
 }
 /* 交易页每笔下面的“入场时”一行（SPEC 3.3.24） */

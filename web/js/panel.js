@@ -177,7 +177,7 @@ ${aiBlock()}
    看法是先趋势、再位置、再K线信号，指标只作辅助。三项的判断在 core/summary.js 的 entryCheck，都是现有规则的结果，这里只管摆出来：
    顶上一排小格是日线 / 4 小时 / 1 小时（再加当前周期，如果不在这三个里）各满足几项，点一格切到那个周期；
    下面是当前周期的三项（点“位置”在图上标出那条价位，点“K线信号”定位到触发的那根K线）、辅助指标、规则算出的入场 / 止损 / 目标。
-   只写满足几项，不写“可以买”：情景规则回测没有可靠优势 */
+   只写满足几项，不写“可以买”；“3 / 3”下面紧跟着写明历史上凑齐后入场不比随便入场好，免得一看到满足就想进场 */
 const ENT_TFS = ['1d', '4h', '1h'];
 let entMemo = { k: '', at: 0, v: {} };
 /* 别的周期各满足几项：用已经加载的K线按同一套规则算。实时报价每跳都会 refresh，这几个周期 5 秒内不重算 */
@@ -241,6 +241,7 @@ function entCard(m) {
     .join('')}</div>
 <div class="ehd"><span class="lbl">${TFN[tf]} · ${side}的条件</span></div>
 <div class="ebig"><b>${e.n} / 3</b><span>${head}</span></div>
+<p class="mu sm enote" title="黄金、比特币的日线、4 小时、1 小时回测，见 docs/BACKTEST.md 第 20 节">历史上三项凑齐后入场，不比随便入场好。当检查清单用，不是买卖建议。</p>
 ${step(0, '趋势', trend, trend.want ? `大周期${BT[trend.want]}` : trend.conflict ? '大周期互相打架' : '大周期没有方向', chain ? `${chain}。${trend.want ? `只看${side}的机会` : '先不做'}` : '没有更大周期的数据，只按本周期看')}
 ${step(
   1,
@@ -280,7 +281,6 @@ ${step(
 )}
 <div class="eaux"><span class="lbl">指标 · 只作辅助，不计入上面三项</span><div>${aux.map(c => `<span>${c}</span>`).join('')}</div></div>
 <div class="epl${pl ? '' : ' none'}" title="${pl ? '规则按触发的那根K线算出来的参考价：入场 = 那根K线的收盘，止损 = 它的极值或价位外 0.25 ATR，目标 = 下一个反向关键价位（不足 1 倍风险时用 2 倍风险）' : '三项都满足时，这里写规则算出的入场、止损、目标'}">${cell('入场参考', pl ? f(pl.entry) : '—')}${cell('止损', pl ? f(pl.stop) : '—')}${cell('目标', pl ? f(pl.tgt) : '—')}${cell('盈亏比', pl ? '1 : ' + pl.rr.toFixed(1) : '—')}</div>
-<p class="mu sm enote">只说规则里满足了几项，不是买卖建议：这套规则回测没有发现可靠优势。</p>
 </section>
 `;
 }
