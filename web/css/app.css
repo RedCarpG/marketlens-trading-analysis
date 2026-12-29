@@ -2269,11 +2269,13 @@ a.nwi[href]:hover .nt {
 }
 .rvg {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
   gap: 12px;
   margin: 10px 0;
 }
 .rvg > div {
+  min-width: 0;
+  overflow-x: auto;
   padding: 8px 10px;
   border: 1px solid var(--bd);
   border-radius: var(--rs);

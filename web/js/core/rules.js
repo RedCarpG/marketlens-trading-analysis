@@ -141,15 +141,18 @@ function weekly(rows, noteOf = () => null, weeks = 6, now = Date.now()) {
       notes = opened.map(r => noteOf(r.rv.t)).filter(Boolean),
       tags = {};
     notes.forEach(n => (n.tags || []).forEach(g => (tags[g] = (tags[g] || 0) + 1)));
-    let lesson;
+    let lesson = '';
     if (top && top[1] >= 2) lesson = `「${top[0]}」这周没守 ${top[1]} 次`;
     else if (worst) {
       const bad = worst.res.items.filter(i => i.ok === false).map(i => i.text),
-        n = noteOf(worst.rv.t);
-      lesson = `亏得最多的一笔${bad.length ? `没守：${bad.join('；')}` : '守则都守住了'}${n && n.why ? `；当时写的是“${[...n.why.replace(/\s+/g, ' ')].slice(0, 40).join('')}”` : ''}`;
-    } else if (top) lesson = `没守的：${Object.keys(broke).join('；')}`;
-    else if (opened.length && opened.every(r => !r.res.items.some(i => i.ok === false)) && opened.some(r => r.res.kept)) lesson = '开的每一笔都守住了守则';
-    else lesson = '';
+        n = noteOf(worst.rv.t),
+        why = n && n.why ? `当时写的是“${[...n.why.replace(/\s+/g, ' ')].slice(0, 40).join('')}”` : '',
+        /* 一条守则都没定、或都判断不了时，不说“守住了” */
+        held = bad.length ? `没守：${bad.join('；')}` : worst.res.kept ? '守则都守住了' : '';
+      if (held || why) lesson = `亏得最多的一笔${held}${held && why ? '；' : ''}${why}`;
+    }
+    if (!lesson && top) lesson = `没守的：${Object.keys(broke).join('；')}`;
+    else if (!lesson && opened.length && opened.every(r => !r.res.items.some(i => i.ok === false)) && opened.some(r => r.res.kept)) lesson = '开的每一笔都守住了守则';
     out.push({
       from,
       to,

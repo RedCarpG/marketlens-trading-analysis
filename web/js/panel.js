@@ -516,6 +516,8 @@ let TAB = LS.get('pnTab', 'an'),
 const pane = k => $(`#pn .tabp[data-p="${k}"]`);
 function setTab(k, save = 1) {
   if (k == 'tr' && !hasTr()) k = 'an';
+  /* 几页共用一个滚动区：换页从头看起，不停在上一页滚到的地方 */
+  if (k != TAB) $('#pn').scrollTop = 0;
   TAB = k;
   if (save) LS.set('pnTab', k);
   if (k == 'al') alNew = 0;

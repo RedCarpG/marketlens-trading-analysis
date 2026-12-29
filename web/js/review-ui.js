@@ -4,7 +4,8 @@
 let RV = null;
 
 async function openReview() {
-  if (!TR || TR.sym !== cur.sym || TR.err) return;
+  if (!TR || TR.sym !== cur.sym) return toast('交易记录还在加载，等一下再点“复盘”', 'ml');
+  if (TR.err) return toast('没有取到交易记录，还不能复盘。原因写在“交易”页里', 'ml');
   let el = $('#rvm');
   if (!el) {
     el = document.createElement('div');
