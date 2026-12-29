@@ -10,6 +10,7 @@
     "study": "node tools/study.js",
     "study:entry": "node tools/entry-study.js",
     "study:rules": "node tools/rule-study.js",
+    "study:exit": "node tools/exit-study.js",
     "import": "node tools/import-history.js",
     "build:core": "node core/build.js",
     "pack:core": "node core/build.js && cd core && npm pack",
