@@ -68,6 +68,8 @@ function refresh() {
         }
       });
   morph(pane('an'), m ? anPanel(m) : '<div class="empty">已收盘K线不足 60 根，无法分析</div>');
+  /* 宽屏：“位置”摘要在页面底部那一行（#sum），面板收着也看得见；窄屏在分析页最上面（anPanel 里） */
+  morph($('#sum'), m && WIDE() ? posCard(m) : '');
   if (hasTr()) morph(pane('tr'), trPanel());
   morph(pane('ev'), evPanel());
   morph(pane('al'), alPanel());
@@ -158,7 +160,7 @@ ${m.why.length ? more(`评分怎么来的（${m.why.length} 条）`, `<ul class=
 <div class="lbl" style="margin-top:10px">多周期结论</div><div class="chain">${ch}</div>
 ${evRisk()}
 </section>`
-      : posCard(m);
+      : entCard(m) + (WIDE() ? '' : posCard(m));
   return `${hero}
 ${blk('lv', `<span title="${tf} 和更大周期的价位，每行写着来自哪些周期">关键价位</span>`, keys, chip('far', '全画到图上'))}
 ${blk('sc', `情景和规则评分 <span class="mu">${tf} · 纯K线</span>`, (HERO_SCORE ? '' : scoreRow) + scn, chip('pl', '图上') + '<button class="chip" id="btgo" title="用当前品种的历史K线回测情景、信号和评分（B）">回测</button>', 0)}
@@ -170,6 +172,117 @@ ${cotBlock()}
 ${ssBlock()}
 ${aiBlock()}
 <p class="disc">都由规则自动算出，回测没有发现可靠优势，不构成投资建议。</p>`;
+}
+/* 分析页最上面的“条件单”（2026-12-29，SPEC 3.3.23）：用户做中短期，打开页面最想知道“现在适不适合入场”，
+   看法是先趋势、再位置、再K线信号，指标只作辅助。三项的判断在 core/summary.js 的 entryCheck，都是现有规则的结果，这里只管摆出来：
+   顶上一排小格是日线 / 4 小时 / 1 小时（再加当前周期，如果不在这三个里）各满足几项，点一格切到那个周期；
+   下面是当前周期的三项（点“位置”在图上标出那条价位，点“K线信号”定位到触发的那根K线）、辅助指标、规则算出的入场 / 止损 / 目标。
+   只写满足几项，不写“可以买”：情景规则回测没有可靠优势 */
+const ENT_TFS = ['1d', '4h', '1h'];
+let entMemo = { k: '', at: 0, v: {} };
+/* 别的周期各满足几项：用已经加载的K线按同一套规则算。实时报价每跳都会 refresh，这几个周期 5 秒内不重算 */
+function entOthers(px) {
+  const k = [cur.sym, cur.src, tf, Object.keys(C).join()].join('|'),
+    now = Date.now();
+  if (entMemo.k !== k || now - entMemo.at > 5000) {
+    const v = {};
+    ENT_TFS.filter(t => t != tf && C[t] && C[t].a).forEach(t => {
+      try {
+        v[t] = entryCheck({ tf: t, m: analyzeMTF(t, C, px), px });
+      } catch (e) {
+        v[t] = null;
+      }
+    });
+    entMemo = { k, at: now, v };
+  }
+  return entMemo.v;
+}
+function entCard(m) {
+  const px = bars[bars.length - 1].close,
+    e = entryCheck({ tf, m, px }),
+    f = v => v.toFixed(cur.p),
+    a = m.t.a,
+    oth = entOthers(px),
+    tabs = [...TFS].reverse().filter(t => t == tf || ENT_TFS.includes(t)),
+    { trend, place, candle } = e.steps,
+    long = e.want >= 0,
+    side = e.want ? (long ? '做多' : '做空') : '入场',
+    lw = long ? '支撑' : '阻力',
+    lv = place.lv,
+    g = candle.trig,
+    big = trend.chain.filter(c => c.d != null),
+    chain = big.map(c => TFN[c.tf] + c.t).join('，'),
+    head =
+      e.n == 3
+        ? '三项都满足'
+        : !e.want
+          ? '大周期没有方向，现在不看'
+          : `满足 ${e.n} 项，${place.ok == 'no' ? '现在不看' : '还在等'}`,
+    ic = { ok: '✓', wait: '等', no: '—' },
+    step = (i, name, s, t, sub, attr = '') =>
+      `<${attr ? 'button' : 'div'} class="est ${s.ok}"${attr}><span class="eic">${ic[s.ok]}</span><span class="etx"><span class="et"><small>${'①②③'[i]} ${name}</small>${t}</span><small class="es">${sub}</small></span></${attr ? 'button' : 'div'}>`,
+    sci = g ? m.sc.findIndex(c => c.trigs.includes(g)) : -1,
+    sck = sci >= 0 ? 'v|' + m.sc[sci].k + '|' + m.sc[sci].lv.p : '',
+    aux = [
+      `RSI ${a.rsi.toFixed(0)}${a.rsi > 70 ? ' 超买' : a.rsi < 30 ? ' 超卖' : ' 不超买不超卖'}`,
+      a.e2 > a.e5 ? 'EMA20 在 EMA50 上方' : 'EMA20 在 EMA50 下方',
+      ...(a.hv ? [] : ['没有成交量数据']),
+      ...new Set(a.sigs.filter(s => s.i >= m.t.n - 3 && /RSI|MACD|布林|EMA/.test(s.t)).map(s => s.t)),
+    ],
+    pl = e.plan,
+    cell = (k, v) => `<span><small>${k}</small><b>${v}</b></span>`;
+  return `<section class="ent">
+<div class="etabs">${tabs
+    .map(t => {
+      const x = t == tf ? e : oth[t],
+        c = !x ? 'var(--bd)' : x.n == 3 ? 'var(--up)' : x.n ? 'var(--warn, #c98a1b)' : 'var(--bd)';
+      return `<button class="etab${t == tf ? ' on' : ''}" data-etf="${t}" title="${TFN[t]}：${x ? `三项里满足 ${x.n} 项` : '还没有数据'}。点一下切到这个周期"><b>${x ? x.n + ' / 3' : '—'}</b><span><i style="background:${c}"></i>${TFN[t]}</span></button>`;
+    })
+    .join('')}</div>
+<div class="ehd"><span class="lbl">${TFN[tf]} · ${side}的条件</span></div>
+<div class="ebig"><b>${e.n} / 3</b><span>${head}</span></div>
+${step(0, '趋势', trend, trend.want ? `大周期${BT[trend.want]}` : trend.conflict ? '大周期互相打架' : '大周期没有方向', chain ? `${chain}。${trend.want ? `只看${side}的机会` : '先不做'}` : '没有更大周期的数据，只按本周期看')}
+${step(
+  1,
+  '位置',
+  place,
+  !e.want
+    ? '先等大周期有方向'
+    : !lv
+      ? `${long ? '下方' : '上方'}没有关键${lw}`
+      : place.ok == 'ok'
+        ? `回到${lw} ${f(lv.price)}`
+        : `离${lw} ${f(lv.price)} 还有 ${lv.atr.toFixed(1)} ATR`,
+  !e.want || !lv
+    ? ''
+    : `${lv.tfs.map(t => TFN[t]).join('、')}的价位${lv.touch >= 2 ? `，之前挡回 ${lv.touch} 次` : ''}${place.ok == 'ok' ? '' : '。等价格回来再看'}`,
+  lv ? ` data-key="l|${lv.price}" data-lv="${lv.price}" title="点一下在图上标出这条价位"` : ''
+)}
+${step(
+  2,
+  'K线信号',
+  candle,
+  g
+    ? `${g.shape}（${g.kind}）`
+    : !e.want
+      ? '—'
+      : candle.ok == 'no'
+        ? '价位到了再看'
+        : long
+          ? '等一根止跌K线'
+          : '等一根滞涨K线',
+  g
+    ? `${g.ago ? g.ago + ' 根前' : '最近一根'}已收盘的${TFN[tf]}，图上圈出来了`
+    : !e.want
+      ? ''
+      : `在价位上收出${long ? '长下影或看涨吞没' : '长上影或看跌吞没'}才算`,
+  g && sci >= 0 ? ` data-key="${sck}" data-sc="${sci}" title="点一下定位到这根K线"` : ''
+)}
+<div class="eaux"><span class="lbl">指标 · 只作辅助，不计入上面三项</span><div>${aux.map(c => `<span>${c}</span>`).join('')}</div></div>
+<div class="epl${pl ? '' : ' none'}" title="${pl ? '规则按触发的那根K线算出来的参考价：入场 = 那根K线的收盘，止损 = 它的极值或价位外 0.25 ATR，目标 = 下一个反向关键价位（不足 1 倍风险时用 2 倍风险）' : '三项都满足时，这里写规则算出的入场、止损、目标'}">${cell('入场参考', pl ? f(pl.entry) : '—')}${cell('止损', pl ? f(pl.stop) : '—')}${cell('目标', pl ? f(pl.tgt) : '—')}${cell('盈亏比', pl ? '1 : ' + pl.rr.toFixed(1) : '—')}</div>
+<p class="mu sm enote">只说规则里满足了几项，不是买卖建议：这套规则回测没有发现可靠优势。</p>
+</section>
+`;
 }
 /* 分析页最上面的“位置”：只回答“价格现在在哪”——夹在哪两条关键价位之间、离各多远，各周期什么方向，下一个重要事件什么时候。
    数用 core/summary.js 的 describeState().facts（和 Cirra 说的那句摘要是同一份事实，不带评分和情景）。没有把那句话整段放上来：
@@ -210,11 +323,11 @@ function posCard(m) {
         ? `<button class="pe ${side > 0 ? 'lo' : 'hi'}${hlSel === 'l|' + l.price ? ' on' : ''}" data-key="l|${l.price}" data-lv="${l.price}" title="${side > 0 ? '下方最近的支撑' : '上方最近的阻力'}（${l.tfs.join('·')}${l.touch >= 2 ? `，挡回 ${l.touch} 次` : ''}）。点一下在图上标出来"><small>${side > 0 ? '支撑' : '阻力'}</small><b style="color:${dc(side)}">${f(l.price)}</b><small>${l.atr <= 0.15 ? `就在附近 · ${pct(l)}` : `${side > 0 ? '下方' : '上方'} ${l.atr.toFixed(1)} ATR · ${pct(l)}`}</small></button>`
         : `<span class="pe ${side > 0 ? 'lo' : 'hi'} none"><small>${side > 0 ? '支撑' : '阻力'}</small><b class="mu">—</b><small>${side > 0 ? '下方' : '上方'}没有算出来</small></span>`;
   return `<section class="pos">
-<div class="hrow phd"><span class="lbl">位置</span><span class="mu sm" title="ATR：${TFN[tf]}一根K线平常的波动，下面的距离都拿它当尺子。${vs ? '后半句是它和' + vs[1] + '的 ATR 比，只说波动大小，不说方向' : ''}">${TFN[tf]} · ATR ${f(F.atr)}${vs ? ' · ' + vs[0] : ''}</span></div>
+<div class="hrow phd"><span class="lbl">位置</span><span class="mu sm" title="ATR：${TFN[tf]}一根K线平常的波动，下面的距离都拿它当尺子。${vs ? '后半句是它和' + vs[1] + '的 ATR 比，只说波动大小，不说方向' : ''}"><span>${TFN[tf]} · ATR ${f(F.atr)}</span>${vs ? `<span>${vs[0]}</span>` : ''}</span></div>
 <div class="prg${lo ? '' : ' nolo'}${hi ? '' : ' nohi'}" title="圆点是现价 ${f(px)}，两头是下方最近的支撑和上方最近的阻力"><i style="left:${at.toFixed(1)}%"></i></div>
 <div class="pes">${end(lo, 1)}${end(hi, -1)}</div>
 ${posMine(px, F.atr)}
-<div class="prow"><span class="pk" title="按 EMA20 / EMA50 判断，图上默认画着这两条">各周期方向</span><span class="ptr">${F.trend.map(t => `<span${t.tf == tf ? ' class="cur"' : ''}><i style="background:${t.bias == null ? 'var(--bd)' : dc(t.bias)}"></i>${TFN[t.tf]} ${t.bias == null ? '数据不足' : BT[t.bias]}</span>`).join('')}</span></div>
+<div class="prow ptw"><span class="pk" title="按 EMA20 / EMA50 判断，图上默认画着这两条">各周期方向</span><span class="ptr">${F.trend.map(t => `<span${t.tf == tf ? ' class="cur"' : ''}><i style="background:${t.bias == null ? 'var(--bd)' : dc(t.bias)}"></i>${TFN[t.tf]} ${t.bias == null ? '数据不足' : BT[t.bias]}</span>`).join('')}</span></div>
 ${evNext()}
 </section>`;
 }
@@ -486,8 +599,10 @@ function initPanel() {
     if ((x = q('[data-evo]'))) return setEvOpt(x.dataset.evo, x.dataset.v);
     if ((x = q('.evr[data-ev]'))) return hlEvent(EV && EV.events && EV.events.find(e => e.id == x.dataset.ev));
     if ((x = q('.sg[data-n]'))) return lastM && hlSig(lastM.t.a.sigs[+x.dataset.n]);
-    if ((x = q('.lvr[data-lv],.pe[data-lv]'))) return lastM && hlLevel(lastM.L.find(l => l.p == +x.dataset.lv));
-    if ((x = q('.sc[data-sc]'))) return lastM && hlScene(lastM.sc[+x.dataset.sc]);
+    if ((x = q('.etab[data-etf]'))) return setTf(x.dataset.etf);
+    if ((x = q('.lvr[data-lv],.pe[data-lv],.est[data-lv]')))
+      return lastM && hlLevel(lastM.L.find(l => l.p == +x.dataset.lv));
+    if ((x = q('.sc[data-sc],.est[data-sc]'))) return lastM && hlScene(lastM.sc[+x.dataset.sc]);
     if ((x = q('.sg[data-trc]'))) return hlTrade(TR.closed[+x.dataset.trc], x.dataset.key);
     if ((x = q('.sg[data-tro]'))) return hlTrade(TR.open[+x.dataset.tro], x.dataset.key);
   });
@@ -521,6 +636,15 @@ function initPanel() {
     },
     true
   );
+  /* 底部摘要：点支撑 / 阻力在图上标出来；点“我的持仓”“下一个重要事件”展开面板到那一页 */
+  $('#sum').addEventListener('click', e => {
+    let x;
+    if ((x = e.target.closest('.pe[data-lv]'))) return lastM && hlLevel(lastM.L.find(l => l.p == +x.dataset.lv));
+    if ((x = e.target.closest('[data-go]'))) {
+      setPcol(0);
+      setTab(x.dataset.go);
+    }
+  });
   /* 周期矩阵在顶栏下拉里：点一行切换周期并收起 */
   $('#mx').addEventListener('click', e => {
     const r = e.target.closest('tr[data-f]');

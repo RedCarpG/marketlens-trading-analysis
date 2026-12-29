@@ -12,8 +12,10 @@
     <link rel="stylesheet" href="css/app.css" />
   </head>
   <body>
-    <!-- K线图铺满整页作为背景；顶栏、左侧自选、右侧面板浮在上面（半透明，可收起），右侧面板展开时价格轴移到面板左边。窄屏时恢复上下排列 -->
+    <!-- 宽屏：顶栏贴顶、右侧面板（收起时是一列图标）贴右、底部一行摘要，K线画在剩下的区域里，不被盖住；左侧自选点品种名才浮出来。窄屏时上下排列 -->
     <div id="chart"></div>
+    <!-- 底部一行摘要（宽屏）：位置、我的持仓、各周期方向、下一个重要事件（panel.js 的 posCard）。窄屏时这块在分析页最上面 -->
+    <section id="sum"></section>
     <div id="tophot"></div>
     <header class="top glass" id="top">
       <div class="brand">

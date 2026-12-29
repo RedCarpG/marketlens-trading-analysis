@@ -25,6 +25,7 @@ const MKN = {
   ar: '信号箭头',
   at: '信号的字',
   pl: '情景',
+  en: '入场条件',
   ev: '经济事件',
   ss: '交易时段',
 };
@@ -38,6 +39,7 @@ const SW = {
   ar: '<path d="M6 2l4 7H2z" style="fill:var(--up)"/><path d="M16 8l4-7h-8z" style="fill:var(--dn)"/>',
   at: '<path d="M4 2l3 6H1z" style="fill:var(--up)"/><path d="M10 4h11M10 7.5h7" style="stroke:var(--mu);stroke-width:1.4"/>',
   trc: '<path d="M3 8l12-5" style="stroke:var(--dn);stroke-width:1.5"/><circle cx="17" cy="2.6" r="2.2" style="fill:none;stroke:var(--dn);stroke-width:1.5"/><path d="M3 3l3 5H0z" style="fill:var(--ts)"/>',
+  en: '<rect x="8" y="0.75" width="6" height="8.5" rx="3" style="fill:none;stroke:var(--tx);stroke-width:1.5"/><path d="M11 3v4" style="stroke:var(--up);stroke-width:2"/>',
   pl: '<rect x="1" width="21" height="5" style="fill:var(--up);opacity:.5"/><rect x="1" y="5" width="21" height="5" style="fill:var(--dn);opacity:.5"/><path d="M1 5h21" style="stroke:var(--ac);stroke-width:1.5"/>',
   tr: '<path d="M5 2l4 7H1z" style="fill:var(--tb)"/><path d="M7 5h15" style="stroke:var(--tb);stroke-width:2"/>',
   ev: '<path d="M8 0v10" style="stroke:var(--mu);stroke-dasharray:1.5 2;stroke-width:1.2"/><rect x="2" y="5.5" width="12" height="4.5" rx="1.5" style="fill:none;stroke:var(--mu);stroke-width:1.1"/>',
@@ -134,8 +136,9 @@ function regOverlays() {
         styles: { ...TXT, color: e.color },
         ignoreEvent: true,
       });
-    /* tag：线起点处的小实心标记（如 SL / TP） */
-    if (e.tag)
+    /* tag：线起点处的小实心标记（如 SL / TP）。起点离右边太近时（刚开的仓），标记会落在右侧价位标签底下、互相压住，
+       这时不画：那条线自己的标签（宽 e.lw）已经写着“止损 / 止盈” */
+    if (e.tag && x0 + 36 < bounding.width - RIN - (WIDE() ? 0 : 70) - (e.lw || 0))
       fg.push({
         type: 'text',
         attrs: { x: x0 + 8, y, text: e.tag, align: 'left', baseline: 'middle' },
@@ -416,6 +419,35 @@ function regOverlays() {
     ];
   });
   /* 情景盈亏框：点依次为 入场/目标/止损（时间都取触发K线），从触发K线画到右边缘 */
+  /* 圈出一根K线（入场条件里的触发K线）：圆角框套住最高到最低，上面写形态名 */
+  ov('fbRing', 3, ({ overlay, coordinates }) => {
+    const e = overlay.extendData,
+      [hi, lo] = coordinates,
+      w = Math.max(14, Math.min(26, (chart.getBarSpace ? chart.getBarSpace() : 8) + 10));
+    return [
+      {
+        type: 'rect',
+        attrs: { x: hi.x - w / 2, y: hi.y - 7, width: w, height: lo.y - hi.y + 14 },
+        styles: { style: 'stroke', borderColor: e.color, borderSize: 2, borderRadius: w / 2 },
+        ignoreEvent: true,
+      },
+      {
+        type: 'text',
+        attrs: { x: hi.x, y: hi.y - 12, text: e.text, align: 'center', baseline: 'bottom' },
+        styles: {
+          ...TXT,
+          color: e.bg || '#fff',
+          backgroundColor: e.color,
+          borderRadius: 4,
+          paddingLeft: 6,
+          paddingRight: 6,
+          paddingTop: 3,
+          paddingBottom: 3,
+        },
+        ignoreEvent: true,
+      },
+    ];
+  });
   ov('fbBox', 4, ({ overlay, coordinates, bounding }) => {
     const e = overlay.extendData,
       [en, tg, sl] = coordinates,
@@ -593,14 +625,15 @@ function regOverlays() {
       { type: 'polygon', attrs: { coordinates: tri(x, y, e.buy) }, styles: { style: 'fill', color: e.color } },
     ];
   });
-  /* 右侧标签层：所有价位标签在此统一绘制。按 y 排序后上下推开至少 18px（先向下推、超出底部再向上收；最下面 30px 留给经济事件的标签），被推开的用细线连回原价位。
+  /* 右侧标签层：所有价位标签在此统一绘制。按 y 排序后上下推开（间距见 G，标签之间留 2px 缝；先向下推、超出底部再向上收；最下面 30px 留给经济事件的标签），被推开的用细线连回原价位。
    右侧面板展开时价格轴左移 RIN，标签跟着贴在价格轴左边（线条仍延伸到面板下面）。
-   样式：plain=纯文字（半透明底），outline=空心框，fill=实心框 */
+   样式：plain=纯文字（垫一块接近不透明的面板色，和实心、空心标签一样高），outline=空心框，fill=实心框 */
   ov('fbLabels', 2, ({ overlay, coordinates, bounding }) => {
     const e = overlay.extendData,
       h = bounding.height,
       w = bounding.width - RIN,
-      G = 18,
+      /* 相邻标签的中心至少隔这么远：标签高度（13px 字约 19，11px 字约 16）再留 2px 缝，挤在一起时也分得清是几条 */
+      G = e.small ? 18 : 21,
       L = e.labs
         .map((l, i) => ({ ...l, y: coordinates[i].y }))
         .filter(l => l.y >= -2 && l.y <= h + 2)
@@ -619,7 +652,7 @@ function regOverlays() {
             ? { ...pad, color: '#fff', backgroundColor: l.color }
             : l.kind == 'outline'
               ? { ...pad, color: l.color, backgroundColor: e.bg, borderColor: l.color, borderSize: 1 }
-              : { color: l.color, backgroundColor: e.bg + 'cc', paddingLeft: 2, paddingRight: 2 },
+              : { ...pad, color: l.color, backgroundColor: e.bg + 'e6' },
         fg = [];
       if (Math.abs(l.ay - l.y) > 2)
         fg.push({
@@ -723,13 +756,14 @@ function trMarks(t, open) {
         ],
         extendData: { color: c },
       });
+      /* 窄屏右边的空白窄，止损止盈只写价位；碰到时大约盈亏多少在交易页那笔持仓里 */
+      const text = WIDE() ? `${n} ${f(v)} ≈${money(pAt(v))}` : `${n} ${f(v)}`;
       items.push({
         name: 'fbLine',
         points: [{ timestamp: a, value: v }],
-        extendData: { color: c, size: 1.5, dash: 'dashdot', ray: 1, tag },
+        extendData: { color: c, size: 1.5, dash: 'dashdot', ray: 1, tag, lw: txtW(text, WIDE() ? 13 : 11) + 20 },
       });
-      /* 窄屏右边的空白窄，止损止盈只写价位；碰到时大约盈亏多少在交易页那笔持仓里 */
-      lab(v, WIDE() ? `${n} ${f(v)} ≈${money(pAt(v))}` : `${n} ${f(v)}`, c);
+      lab(v, text, c);
     }
   });
   return { items, labs };
@@ -879,11 +913,27 @@ function drawMarks(m) {
       );
     }
     /* 情景：只画仍有效（已触发、未止损未到目标）的——从触发K线起的盈亏框 + 右侧空心标签 */
-    if (MK.pl)
+    /* 入场条件（分析页最上面的条件单，core/summary.js 的 entryCheck）里那次触发：不管“情景”开没开都画它的盈亏框，
+       再把触发的那根K线圈出来 */
+    const eg = MK.en ? (entryCheck({ tf, m, px: now }) || {}).plan : null;
+    if (MK.pl || eg)
       m.sc
         .flatMap(c => c.trigs)
         .forEach(g => {
-          if (g.state != '已触发') return;
+          const mine = eg && eg.ts === g.ts && eg.entry === g.entry;
+          if (g.state != '已触发' || !(MK.pl || mine)) return;
+          if (mine) {
+            const b = bars.find(k => k.timestamp === g.ts);
+            if (b)
+              items.push({
+                name: 'fbRing',
+                points: [
+                  { timestamp: g.ts, value: b.high },
+                  { timestamp: g.ts, value: b.low },
+                ],
+                extendData: { color: cssv('--tx'), bg: BG, text: g.shape },
+              });
+          }
           items.push({
             name: 'fbBox',
             points: [

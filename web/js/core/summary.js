@@ -33,12 +33,17 @@ function describeState(o) {
       .map(k => ({ tf: k, bias: C[k].a ? C[k].bias : null, ok: !!C[k].ok }));
   if (!m) {
     const line = `${name} ${TFN[tf]}已收盘的K线不够，暂时没有分析。`;
-    return { text: line, lines: [line], facts: { tf, px: px ?? null, atr: null, trend, support: null, resistance: null, asof: null } };
+    return {
+      text: line,
+      lines: [line],
+      facts: { tf, px: px ?? null, atr: null, trend, support: null, resistance: null, asof: null },
+    };
   }
   const x = m.t.a.a,
     key = m.L.filter(l => isKey(l, tf)),
     near = side =>
-      key.filter(l => (side > 0 ? l.p <= px : l.p > px)).sort((a, b) => Math.abs(a.p - px) - Math.abs(b.p - px))[0] || null,
+      key.filter(l => (side > 0 ? l.p <= px : l.p > px)).sort((a, b) => Math.abs(a.p - px) - Math.abs(b.p - px))[0] ||
+      null,
     fact = l => l && { price: l.p, tfs: l.tfs, touch: l.touch, atr: +(Math.abs(l.p - px) / x).toFixed(1) },
     sup = near(1),
     res = near(-1),
@@ -62,6 +67,48 @@ function describeState(o) {
   };
 }
 
+/* 入场条件（页面分析页最上面那张“条件单”用，2026-12-29）。用户做中短期，按“先趋势、再位置、再K线信号”的顺序看，
+   这里把现有规则的结果排成这三项，各自是 ok（满足）/ wait（还在等）/ no（现在不看），不加新的判断：
+     trend   大周期给出的方向：analyzeMTF 的 want（周线为准，日线和它相反算冲突）。没有方向或冲突 → no，后两项也都是 no
+     place   价格回到顺方向一侧最近的关键价位（做多看下方支撑，做空看上方阻力，isKey 的那些）不到 ENTRY_NEAR 个 ATR → ok；
+             更远 → wait；那一侧没有关键价位 → no
+     candle  scenarios 在价位上找到了同方向、仍有效（已触发，没止损没到目标）的触发K线 → ok，这时 place 用它所在的价位、也算 ok；
+             价位到了还没有 → wait；价位没到 → no
+   n 是满足了几项；plan 是那次触发的入场 / 止损 / 目标 / 盈亏比（没有触发时为 null）。
+   ENTRY_NEAR 是先定的起点，没有回测过。情景规则本身回测没有可靠优势（docs/BACKTEST.md），这里只是换个摆法，不是新的信号。
+   o：analyzeCandles 的返回值（要 tf、m、px）。m 为空时返回 null */
+const ENTRY_NEAR = 0.6;
+function entryCheck(o) {
+  const { tf, m, px } = o;
+  if (!m) return null;
+  const x = m.t.a.a,
+    want = m.conf ? 0 : m.want || 0,
+    hit = want
+      ? m.sc
+          .flatMap(c => (c.lv ? c.trigs.map(g => ({ g, lv: c.lv })) : []))
+          .find(h => h.g.dir == want && h.g.state == '已触发')
+      : null,
+    side = m.L.filter(l => isKey(l, tf) && (want > 0 ? l.p <= px : l.p > px)).sort(
+      (a, b) => Math.abs(a.p - px) - Math.abs(b.p - px)
+    )[0],
+    l = hit ? hit.lv : want ? side || null : null,
+    lv = l && { price: l.p, tfs: l.tfs, touch: l.touch, atr: +(Math.abs(l.p - px) / x).toFixed(1) },
+    near = !!hit || (!!lv && Math.abs(l.p - px) / x <= ENTRY_NEAR),
+    g = hit && hit.g,
+    steps = {
+      trend: { ok: want ? 'ok' : 'no', want, conflict: !!m.conf, chain: m.chain },
+      place: { ok: !want || !lv ? 'no' : near ? 'ok' : 'wait', lv },
+      candle: { ok: g ? 'ok' : want && near ? 'wait' : 'no', trig: g || null },
+    };
+  return {
+    tf,
+    want,
+    steps,
+    n: Object.values(steps).filter(s => s.ok == 'ok').length,
+    plan: g ? { entry: g.entry, stop: g.stop, tgt: g.tgt, rr: g.rr, ts: g.ts } : null,
+  };
+}
+
 /* 要留意的地方（0.4.0 起，Cirra“讲盘面”用）。四条固定规则，门槛是先定的起点，没有回测过，用过再调：
      trend  各周期里有偏多也有偏空（K线偏少、数据不足的周期不算，震荡不算反向）
      near   离最近的关键支撑或阻力不到 WATCH_NEAR 个 ATR
@@ -74,7 +121,11 @@ const WATCH_NEAR = 0.5,
   WATCH_VOL = 80;
 function watchPoints({ facts, vol = null, events = [], now, dp = 2 }) {
   const out = [],
-    names = b => facts.trend.filter(t => t.ok && t.bias === b).map(t => TFN[t.tf]).join('、'),
+    names = b =>
+      facts.trend
+        .filter(t => t.ok && t.bias === b)
+        .map(t => TFN[t.tf])
+        .join('、'),
     up = names(1),
     down = names(-1);
   if (up && down) out.push({ k: 'trend', text: `各周期方向不一致：${up}偏多，${down}偏空` });
@@ -84,10 +135,13 @@ function watchPoints({ facts, vol = null, events = [], now, dp = 2 }) {
   ]) {
     /* facts 里的 atr 取过整，这里用原始价格算 */
     const d = l && facts.atr > 0 ? Math.abs(l.price - facts.px) / facts.atr : null;
-    if (d != null && d < WATCH_NEAR) out.push({ k: 'near', text: `现价离${word} ${l.price.toFixed(dp)} 很近，不到 ${WATCH_NEAR} 个 ATR` });
+    if (d != null && d < WATCH_NEAR)
+      out.push({ k: 'near', text: `现价离${word} ${l.price.toFixed(dp)} 很近，不到 ${WATCH_NEAR} 个 ATR` });
   }
   const soon = events.filter(e => e.ts > now && e.ts - now <= WATCH_SOON * 36e5);
-  if (soon.length) out.push({ k: 'event', text: `${WATCH_SOON} 小时内要公布：${[...new Set(soon.map(e => e.name))].join('、')}` });
-  if (vol && vol.n >= 20 && (vol.below / vol.n) * 100 > WATCH_VOL) out.push({ k: 'vol', text: `波动比平常大：${volText(vol, { T: facts.tf, dp })}` });
+  if (soon.length)
+    out.push({ k: 'event', text: `${WATCH_SOON} 小时内要公布：${[...new Set(soon.map(e => e.name))].join('、')}` });
+  if (vol && vol.n >= 20 && (vol.below / vol.n) * 100 > WATCH_VOL)
+    out.push({ k: 'vol', text: `波动比平常大：${volText(vol, { T: facts.tf, dp })}` });
   return out;
 }

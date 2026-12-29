@@ -126,15 +126,45 @@ const factsOf = (trend, o = {}) => ({
 const keys = o => plain(watchPoints({ now: T0, ...o })).map(p => p.k);
 
 test('watchPoints：周期方向相反才提；震荡、K线偏少、数据不足的不算', () => {
-  const got = plain(watchPoints({ now: T0, facts: factsOf([['1M', 1], ['1w', -1], ['1d', -1]]) }));
+  const got = plain(
+    watchPoints({
+      now: T0,
+      facts: factsOf([
+        ['1M', 1],
+        ['1w', -1],
+        ['1d', -1],
+      ]),
+    })
+  );
   assert.deepEqual(got, [{ k: 'trend', text: '各周期方向不一致：月线偏多，周线、日线偏空' }]);
-  assert.deepEqual(keys({ facts: factsOf([['1M', 1], ['1w', 0], ['1d', 1]]) }), []);
-  assert.deepEqual(keys({ facts: factsOf([['1M', 1, false], ['1w', null], ['1d', -1]]) }), []);
+  assert.deepEqual(
+    keys({
+      facts: factsOf([
+        ['1M', 1],
+        ['1w', 0],
+        ['1d', 1],
+      ]),
+    }),
+    []
+  );
+  assert.deepEqual(
+    keys({
+      facts: factsOf([
+        ['1M', 1, false],
+        ['1w', null],
+        ['1d', -1],
+      ]),
+    }),
+    []
+  );
 });
 
 test('watchPoints：离关键价位不到 0.5 个 ATR 才提，用原始价格算（不用取过整的距离）', () => {
   const lv = price => ({ price, tfs: ['1d'], touch: 2, atr: +(Math.abs(price - 3500) / 100).toFixed(1) });
-  assert.match(plain(watchPoints({ now: T0, facts: factsOf([], { support: lv(3454) }) }))[0].text, /离支撑 3454\.00 很近/);
+  assert.match(
+    plain(watchPoints({ now: T0, facts: factsOf([], { support: lv(3454) }) }))[0].text,
+    /离支撑 3454\.00 很近/
+  );
   assert.deepEqual(keys({ facts: factsOf([], { support: lv(3450), resistance: lv(3551) }) }), []);
   assert.deepEqual(keys({ facts: factsOf([], { support: lv(3460), resistance: lv(3540) }) }), ['near', 'near']);
   /* K线不够、没有 ATR 时不提 */
@@ -143,13 +173,22 @@ test('watchPoints：离关键价位不到 0.5 个 ATR 才提，用原始价格�
 
 test('watchPoints：24 小时内的事件，过去的和更远的不算，同名的只写一次', () => {
   const at = (h, name) => ({ ts: T0 + h * 36e5, name });
-  const got = plain(watchPoints({ now: T0, facts: factsOf([]), events: [at(-1, '旧的'), at(2, '非农'), at(2, '非农'), at(24, 'CPI'), at(25, 'FOMC')] }));
+  const got = plain(
+    watchPoints({
+      now: T0,
+      facts: factsOf([]),
+      events: [at(-1, '旧的'), at(2, '非农'), at(2, '非农'), at(24, 'CPI'), at(25, 'FOMC')],
+    })
+  );
   assert.deepEqual(got, [{ k: 'event', text: '24 小时内要公布：非农、CPI' }]);
 });
 
 test('watchPoints：波动高于 80% 的时候才提；正好 80%、比的根数太少不提', () => {
   const v = (below, n) => ({ atr: 100, n, below, pct: Math.round((below / n) * 100), full: true, days: 365, from: 0 });
-  assert.match(plain(watchPoints({ now: T0, facts: factsOf([]), vol: v(82, 100) }))[0].text, /^波动比平常大：日线 ATR 100\.00，过去一年里比 82% 的时候大$/);
+  assert.match(
+    plain(watchPoints({ now: T0, facts: factsOf([]), vol: v(82, 100) }))[0].text,
+    /^波动比平常大：日线 ATR 100\.00，过去一年里比 82% 的时候大$/
+  );
   assert.deepEqual(keys({ facts: factsOf([]), vol: v(80, 100) }), []);
   assert.deepEqual(keys({ facts: factsOf([]), vol: v(19, 19) }), []);
   assert.deepEqual(keys({ facts: factsOf([]), vol: null }), []);
@@ -163,4 +202,69 @@ test('watchPoints：真的分析结果直接传得进去，不带买卖用语', 
     for (const p of watchPoints({ facts, vol, now: NOW, events: [{ ts: NOW + 36e5, name: '非农' }] }))
       assert.doesNotMatch(p.text, /做多|做空|买入|卖出|建议|入场|止损|目标|评分|看涨|看跌/, tf);
   }
+});
+
+/* entryCheck：条件单的三项（趋势、位置、K线信号）。只把 analyzeMTF 和 scenarios 的结果排成三项，不加新的判断 */
+const entryCheck = get('entryCheck'),
+  ENTRY_NEAR = get('ENTRY_NEAR');
+test('entryCheck：三项各是 ok / wait / no，n 是 ok 的个数；和 analyzeMTF 的方向、情景的触发对得上', () => {
+  for (const sym of ['GC', 'AAPL', 'EURUSD'])
+    for (const tf of ['1h', '4h', '1d']) {
+      const a = analyzeCandles(tf, demoAll({ sym, base: sym == 'EURUSD' ? 1.08 : 2650 })),
+        e = entryCheck(a),
+        { trend, place, candle } = e.steps,
+        want = a.m.conf ? 0 : a.m.want || 0;
+      assert.equal(e.want, want);
+      assert.equal(trend.ok, want ? 'ok' : 'no');
+      for (const s of [trend, place, candle]) assert.ok(['ok', 'wait', 'no'].includes(s.ok));
+      assert.equal(e.n, [trend, place, candle].filter(s => s.ok == 'ok').length);
+      if (!want) {
+        assert.equal(place.ok, 'no');
+        assert.equal(candle.ok, 'no');
+        assert.equal(e.plan, null);
+      }
+      if (candle.ok == 'ok') {
+        const g = candle.trig;
+        assert.equal(g.dir, want);
+        assert.equal(g.state, '已触发');
+        assert.equal(place.ok, 'ok'); // 触发在价位上，位置一定算满足
+        assert.ok(a.m.sc.some(c => c.trigs.includes(g) && c.lv.p === place.lv.price));
+        assert.deepEqual(plain(e.plan), plain({ entry: g.entry, stop: g.stop, tgt: g.tgt, rr: g.rr, ts: g.ts }));
+      } else assert.equal(e.plan, null);
+      if (place.ok == 'wait') {
+        assert.ok(Math.abs(place.lv.price - a.px) / a.m.t.a.a > ENTRY_NEAR);
+        assert.equal(candle.ok, 'no'); // 价位没到，不看K线
+      }
+      if (place.lv && want)
+        assert.ok(want > 0 ? place.lv.price <= a.px || candle.ok == 'ok' : place.lv.price > a.px || candle.ok == 'ok');
+    }
+});
+test('entryCheck：大周期冲突或没有方向时三项都不看；K线不够时返回 null', () => {
+  const a = analyzeCandles('1d', all);
+  for (const m of [
+    { ...a.m, conf: 1 },
+    { ...a.m, conf: 0, want: 0 },
+  ]) {
+    const e = entryCheck({ ...a, m });
+    assert.equal(e.n, 0);
+    assert.deepEqual(
+      Object.values(e.steps).map(s => s.ok),
+      ['no', 'no', 'no']
+    );
+    assert.equal(e.plan, null);
+  }
+  assert.equal(entryCheck({ tf: '1d', m: null, px: 1 }), null);
+});
+test('entryCheck：价位离得远是 wait，回到 ENTRY_NEAR 个 ATR 以内、还没有触发K线时位置 ok、K线 wait', () => {
+  const a = analyzeCandles('1d', all),
+    x = a.m.t.a.a,
+    m = { ...a.m, conf: 0, want: 1, sc: [] },
+    sup = a.m.L.filter(l => isKey(l, '1d') && l.p <= a.px).sort((u, v) => v.p - u.p)[0];
+  assert.ok(sup);
+  const nearE = entryCheck({ tf: '1d', m, px: sup.p + x * 0.3 }),
+    farE = entryCheck({ tf: '1d', m, px: sup.p + x * 0.3 + 1e-9 + x * 0.31 });
+  assert.equal(nearE.steps.place.lv.price, sup.p);
+  assert.deepEqual([nearE.steps.place.ok, nearE.steps.candle.ok, nearE.n], ['ok', 'wait', 2]);
+  if (farE.steps.place.lv.price === sup.p)
+    assert.deepEqual([farE.steps.place.ok, farE.steps.candle.ok, farE.n], ['wait', 'no', 1]);
 });
