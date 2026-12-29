@@ -54,6 +54,20 @@ test('createJournal：文件坏了从空的开始，坏的那份改名留着', (
   assert.deepEqual(fs.readdirSync(dir).sort(), ['journal.json', 'journal.json.broken-7']);
 });
 
+const REC = { want: 1, n: 2, conflict: false, place: 'ok', candle: 'wait', lv: { price: 2650.5, atr: 0.3 }, kind: '', near: 0.6 };
+test('addEntries：记过的周期不覆盖，只补没有的；重开还在；认不出的不存', () => {
+  const file = path.join(tmp(), 'journal.json');
+  let t = 100;
+  const j = createJournal(file, { now: () => t++ });
+  assert.deepEqual(j.addEntries({ 'GOLD|1': { '4h': REC } })['GOLD|1']['4h'], { ...REC, at: 100 });
+  const r = j.addEntries({ 'GOLD|1': { '4h': { ...REC, n: 3, near: 0.9 }, '1h': { ...REC, n: 1, secret: 'x' } } })['GOLD|1'];
+  assert.deepEqual([r['4h'].n, r['4h'].near, r['4h'].at, r['1h'].n, r['1h'].at, 'secret' in r['1h']], [2, 0.6, 100, 1, 101, false]);
+  for (const bad of [null, {}, { '../x|1': { '4h': REC } }, { 'GOLD|2': { '15m': REC } }, { 'GOLD|2': { '4h': { ...REC, n: 9 } } }]) assert.equal(j.addEntries(bad), undefined);
+  j.setNote('GOLD|1', { why: 'x' });
+  j.setNote('GOLD|1', null); // 删日记不动入场记录
+  assert.deepEqual(createJournal(file).get().entries, { 'GOLD|1': r });
+});
+
 /* ===== 代理接口 ===== */
 function req(port, method, p, { headers = {}, body } = {}) {
   return new Promise((resolve, reject) => {
@@ -104,7 +118,11 @@ test('代理 /api/journal：GET 读整份；POST 只收本机页面的 JSON，�
     assert.deepEqual([r.status, r.json.ok, r.json.rules.on.nostop, r.json.rules.custom], [200, true, 1, ['不在睡前开仓']]);
     const n = await post({ key: 'GOLD|42', note: { why: '回调到支撑才进的', tags: ['计划内'], mood: 'calm' } });
     assert.deepEqual([n.status, n.json.note.why, n.json.note.tags], [200, '回调到支撑才进的', ['计划内']]);
+    const en = await post({ entries: { 'GOLD|42': { '4h': REC } } });
+    assert.deepEqual([en.status, en.json.entries['GOLD|42']['4h'].n], [200, 2]);
+    assert.equal((await post({ entries: { bad: 1 } })).status, 400);
     const all = (await req(port, 'GET', '/api/journal')).json;
+    assert.deepEqual(Object.keys(all.entries), ['GOLD|42']);
     assert.deepEqual([Object.keys(all.notes), all.rules.on.nostop], [['GOLD|42'], 1]);
     assert.deepEqual((await post({ key: 'GOLD|42', note: null })).json, { ok: true, note: null });
     assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).notes, {});

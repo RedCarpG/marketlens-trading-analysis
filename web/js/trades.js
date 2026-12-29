@@ -90,6 +90,7 @@ async function loadTrades() {
   TR = t;
   if (bars.length) refresh();
   checkNewPositions(); // 新开的持仓：对照我的守则说一声（journal.js）
+  recordEntries(); // 记下每笔入场时的条件单（journal.js）
 }
 /* 模拟交易：在 1 小时K线上按品种代码做种子生成（同一品种每次一样），约 14 笔已平仓 + 1 笔持仓。
    每笔随机方向、持仓 3–36 根、杠杆 5–20 倍、名义金额约 2000 美元 × 杠杆；多数设止损（1.2–2.5 ATR）、部分设止盈（2–3 ATR），
@@ -205,7 +206,7 @@ function trPanel() {
         .map(
           (p, i) =>
             `<div class="sg${on('o|' + p.id)}" data-key="o|${p.id}" data-tro="${i}" title="点击在图上定位，再点取消"><div class="r1">${side(p)}<span>${+p.units.toFixed(4)} @${f(p.openRate)}</span>${p.pnl != null ? `<b class="r" style="color:${dc(p.pnl)}">${money(p.pnl)}</b>` : ''}</div>
-<div class="mu sm">${fmt('1h', p.openTs)}${p.sl > 0 ? ` · 止损 ${f(p.sl)}` : ''}${p.tp > 0 ? ` · 止盈 ${f(p.tp)}` : ''}</div>${chkLine(p)}${jnMark(p)}</div>`
+<div class="mu sm">${fmt('1h', p.openTs)}${p.sl > 0 ? ` · 止损 ${f(p.sl)}` : ''}${p.tp > 0 ? ` · 止盈 ${f(p.tp)}` : ''}</div>${entLine(p)}${chkLine(p)}${jnMark(p)}</div>`
         )
         .join('') || '<div class="empty">当前没有该品种持仓</div>',
     cl =
@@ -215,7 +216,7 @@ function trPanel() {
         .map(
           t =>
             `<div class="sg${on('c|' + t.id)}" data-key="c|${t.id}" data-trc="${c.indexOf(t)}" title="点击在图上定位，再点取消"><div class="r1">${side(t)}<span>${f(t.openRate)} → ${f(t.closeRate)}</span><b class="r" style="color:${dc(t.netProfit)}">${money(t.netProfit, t.closeTs)}</b></div>
-<div class="mu sm">${fmt('1h', t.openTs)} – ${fmt('1h', t.closeTs)} · ${+t.units.toFixed(4)} 单位 · ${t.leverage}x</div>${jnMark(t)}</div>`
+<div class="mu sm">${fmt('1h', t.openTs)} – ${fmt('1h', t.closeTs)} · ${+t.units.toFixed(4)} 单位 · ${t.leverage}x</div>${entLine(t)}${jnMark(t)}</div>`
         )
         .join('') || '<div class="empty">近一年没有该品种的已平仓交易</div>';
   return (

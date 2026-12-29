@@ -239,12 +239,16 @@ const server = http.createServer(async (req, res) => {
       if (!b || typeof b.prompt != 'string' || !b.prompt.trim() || [...b.prompt].length > 40000) return json(res, 400, { error: '须有 prompt（最多 4 万字）' });
       return json(res, 200, await aiAnalyze(b.prompt, cleanMeta(b.meta, TFS)));
     }
-    /* 日记与守则：{ rules } 换整份守则，或 { key: "品种|交易号", note } 写一条日记（note 为空是删掉） */
+    /* 日记与守则：{ rules } 换整份守则，{ entries } 记下几笔的入场条件（只补没记过的），或 { key: "品种|交易号", note } 写一条日记（note 为空是删掉） */
     if (u.pathname === '/api/journal') {
       try {
         if (b && b.rules && typeof b.rules == 'object') return json(res, 200, { ok: true, rules: journal.setRules(b.rules) });
+        if (b && b.entries) {
+          const entries = journal.addEntries(b.entries);
+          return entries ? json(res, 200, { ok: true, entries }) : json(res, 400, { error: 'entries 须为 { "品种|交易号": { 周期: 记录 } }' });
+        }
         const note = b ? journal.setNote(b.key, b.note) : undefined;
-        if (note === undefined) return json(res, 400, { error: '须有 rules，或 key（品种|交易号）和 note' });
+        if (note === undefined) return json(res, 400, { error: '须有 rules、entries，或 key（品种|交易号）和 note' });
         return json(res, 200, { ok: true, note });
       } catch (e) {
         console.warn(`[journal] ${e.message}`);

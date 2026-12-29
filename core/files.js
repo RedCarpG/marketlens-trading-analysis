@@ -24,6 +24,7 @@ const FILES = [
   'aipack',
   'aiscore',
   'summary',
+  'entrylog',
 ];
 /* 包对外的接口（core/index.d.ts 里有类型和说明）。加名字升小版本；改、删已有的升大版本 */
 const API = [
