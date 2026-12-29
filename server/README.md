@@ -45,7 +45,7 @@ powershell -File tools\autostart.ps1 install
 | `GET /api/cirra/status` | 桌宠 Cirra 开没开、常驻预警看哪些（`watch`）、页面要不要显示“让 Cirra 分析”（`ask`），见下文“桌宠 Cirra 播报” |
 | `POST /api/cirra/notify` | 让 Cirra 说一句 `{ text, kind }` |
 | `POST /api/ai/analyze` | 请 Cirra 的 AI 分析一次 `{ prompt, meta }`，回整段回答（只有这两个地址收 POST）；成功的带 meta 记到 `var/ai/log.jsonl` |
-| `GET /api/journal`、`POST /api/journal` | 交易日记与我的守则（只存在本机 `var/journal.json`，`JOURNAL_FILE` 可改）：GET 读整份；POST `{ rules }` 换整份守则，或 `{ key: "品种\|交易号", note }` 写一条日记（note 为空是删掉）。只收本机页面的 JSON，≤ 16 KB |
+| `GET /api/journal`、`POST /api/journal` | 交易日记与我的守则（只存在本机 `var/journal.json`，`JOURNAL_FILE` 可改）：GET 读整份；POST `{ rules }` 换整份守则，或 `{ key: "品种\|交易号", note }` 写一条日记（note 为空是删掉），或 `{ entries: { "品种\|交易号": { 周期: 记录 } } }` 记下开仓时的条件单（只补没记过的周期，不覆盖，一次最多 40 笔）。只收本机页面的 JSON，≤ 16 KB |
 | `GET /api/ai/log?sym=&tf=` | AI 分析的记录（最近 200 条），页面按之后的K线打分 |
 | `GET /api/store` | 本地K线存储概况：每个品种/周期已存根数与起止时间 |
 | `GET /api/health` | 是否已配置行情密钥（keys）、交易密钥（trade）、实时报价口径 |

@@ -39,7 +39,7 @@ async function openReview() {
   for (const t of trades) {
     const rv = reviewTrade(t, ALL);
     rvs.push(rv);
-    rows.push({ rv, res: checkRules(rv, JN.rules, cx) });
+    rows.push({ rv, res: checkRules(rv, JN.rules, cx), t, tfs: entryOf(t._o).tfs });
     await new Promise(r => setTimeout(r, 0));
   }
   RV = {
@@ -48,6 +48,7 @@ async function openReview() {
     rvs,
     rows,
     rules: ruleStats(rows, JN.rules),
+    ent: entryStats(rows),
     sum: summarizeReviews(rvs, CCY[ccy][1]),
     /* 换一种出场会怎样（core/review.js 的 whatIf）、最近几周（core/rules.js 的 weekly） */
     whatif: whatIf(rvs, ALL),
@@ -118,6 +119,19 @@ function renderReview() {
           )
           .join('')}</table><div class="mu sm">笔数少时只当参考：这是事后拿同一批入场重算，不代表以后也会这样。</div></div>`
       : '';
+  /* 入场时的条件单（core/entrylog.js）：每个周期一张表，按差在哪一项分组 */
+  const ent = RV.ent.some(e => e.n)
+    ? `<div class="rvr"><div class="mu sm">入场时的条件单（开仓那一刻，日线、4 小时、1 小时各满足几项，按差在哪一项分组；笔数少时只当记录看，分组之间的盈亏差可能只是碰巧）</div></div>
+<div class="rvg">${RV.ent
+        .filter(e => e.n)
+        .map(e =>
+          gt(
+            `<b>${TFN[e.tf]}</b>${e.top ? ` · 最常见：${e.top.name}（${e.top.n}/${e.n} 笔）` : ''}${e.miss ? ` · 另有 ${e.miss} 笔K线不够，没算` : ''}`,
+            e.groups
+          )
+        )
+        .join('')}</div>`
+    : '';
   const rows = rvs
     .map((r, i) => {
       const t = r.t,
@@ -131,16 +145,21 @@ function renderReview() {
             : res.kept
               ? tag('✓', 'good')
               : '<span class="mu">?</span>',
+        tfs = RV.rows[i].tfs,
+        ek = EN_TFS.filter(f => tfs[f]),
+        entc = ek.length
+          ? `<span title="${esc(ek.map(f => `${TFN[f]}：${EN_NAMES[entryCls(tfs[f], t.isBuy)]}`).join('\n'))}">${EN_TFS.map(f => (tfs[f] ? entryShort(tfs[f], t.isBuy) : '—')).join(' · ')}</span>`
+          : '<span class="mu">—</span>',
         diary = note ? `<span title="${esc(note.why)}">${note.tags.map(g => esc(g)).join(' ') || '✎'}</span>` : '',
         head = `<td>${fmt('1h', t.openTs)}</td><td style="color:var(${t.isBuy ? '--tb' : '--ts'})">${t.isBuy ? '▲ 买' : '▼ 卖'}</td>
 <td>${f(t.openRate)} → ${t.closeRate != null ? f(t.closeRate) : '持仓中'}</td><td style="color:${dc(t.netProfit ?? t.pnl ?? 0)}">${t.netProfit != null ? sg(t.netProfit) : t.pnl != null ? sg(t.pnl) + '（浮）' : '—'}</td>`;
-      if (!r.ok) return `<tr data-k="${t._k}" data-i="${i}">${head}<td colspan="8" class="mu">${r.reason}</td><td>${rule}</td><td class="mu">${diary}</td></tr>`;
+      if (!r.ok) return `<tr data-k="${t._k}" data-i="${i}">${head}<td colspan="8" class="mu">${r.reason}</td><td>${entc}</td><td>${rule}</td><td class="mu">${diary}</td></tr>`;
       return `<tr data-k="${t._k}" data-i="${i}">${head}<td>${r.tf}</td>
 <td>${r.align > 0 ? tag('顺势', 'good') : r.align < 0 ? tag('逆势', 'bad') : tag('震荡', 'mid')}</td>
 <td>${tag(posName(r), r.pos)}</td>
 <td>${r.slAtr == null ? tag('未设', 'bad') : tag(r.slAtr.toFixed(1) + ' ATR', r.stop == 'ok' ? 'good' : 'bad')}</td>
 <td>${r.r == null ? '—' : r.r.toFixed(1) + 'R'}</td><td>${r.sc ? tag(r.sc.kind, 'good') : '<span class="mu">—</span>'}</td><td>${fmtHold(r.holdH)}</td>
-<td title="持仓期间最深浮亏 / 最高浮盈，按开仓时的 ATR">${atr(r.mae)} / ${atr(r.mfe)}</td><td>${rule}</td><td class="mu">${diary}</td></tr>`;
+<td title="持仓期间最深浮亏 / 最高浮盈，按开仓时的 ATR">${atr(r.mae)} / ${atr(r.mfe)}</td><td>${entc}</td><td>${rule}</td><td class="mu">${diary}</td></tr>`;
     })
     .join('');
   $('#rvm').innerHTML = `<div class="rvp">
@@ -150,10 +169,11 @@ function renderReview() {
 <div><span class="mu sm">净盈亏（${CCY[RV.ccy][0]}）</span><b style="color:${dc(sum.net)}">${sg(sum.net)}</b></div>
 <div><span class="mu sm">平均持仓　盈利单</span><b>${fmtHold(sum.holdWin)}</b><span class="mu sm">· 亏损单</span><b>${fmtHold(sum.holdLoss)}</b></div>${path}</div>
 ${sum.insights.length ? `<div class="rvi"><b>值得注意</b><ul>${sum.insights.map(s => `<li>${s}</li>`).join('')}</ul></div>` : ''}
+${ent}
 ${weeks}
 ${rules}
 ${wi}
 <div class="rvg">${gt('大周期方向', sum.groups.align)}${gt('入场位置', sum.groups.pos)}${gt('止损设置', sum.groups.stop)}${gt('价格行为情景', sum.groups.sc)}${gt('开仓在星期几（UTC）', sum.groups.dow)}${gt('开仓时段（UTC）', sum.groups.sess)}</div>
 <div class="mu sm" style="margin:10px 0 4px">逐笔明细（点一行在图上查看这笔交易）</div>
-<div class="rvtw"><table class="rvt"><tr><th>开仓</th><th>方向</th><th>入场 → 平仓</th><th>盈亏</th><th>周期</th><th>大周期</th><th>入场位置</th><th>止损</th><th>结果</th><th>情景</th><th>持仓</th><th>浮亏 / 浮盈</th><th>守则</th><th>日记</th></tr>${rows}</table></div></div>`;
+<div class="rvtw"><table class="rvt"><tr><th>开仓</th><th>方向</th><th>入场 → 平仓</th><th>盈亏</th><th>周期</th><th>大周期</th><th>入场位置</th><th>止损</th><th>结果</th><th>情景</th><th>持仓</th><th>浮亏 / 浮盈</th><th title="入场时条件单满足几项：日线 · 4 小时 · 1 小时">条件单 1d · 4h · 1h</th><th>守则</th><th>日记</th></tr>${rows}</table></div></div>`;
 }
