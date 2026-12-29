@@ -26,9 +26,9 @@ let chart,
      信号的小三角（不写字）、还没公布的重要事件。其余的价位、前高前低、已平仓的交易、信号的字、情景默认不画，在“标注”菜单里打开
      （各项的意思见 marks.js 的 MKN；存过旧选择的浏览器怎么处理见 config.js 的 UIV） */
   theme = LS.get('theme', 'dark'),
-  MK = { sr: 1, far: 0, hl: 0, tr: 1, trc: 0, ar: 1, at: 0, pl: 0, ev: 1, ...LS.get('marks', {}) },
+  MK = { sr: 1, far: 0, hl: 0, tr: 1, trc: 0, ar: 1, at: 0, pl: 0, en: 1, ev: 1, ...LS.get('marks', {}) },
   /* PCOL：右侧面板收起成图标条；WCOL：左侧自选收起成竖窄条（都记在本地）；FOCUS：专注模式（只看K线，不记） */
-  PCOL = LS.get('pnCol', 1),
+  PCOL = LS.get('pnCol', 0),
   /* 自选第一次打开时先收着（宽屏、窄屏都是），不盖K线；点顶栏的品种名展开。收着时不再留左边那条竖窄条 */
   WCOL = LS.get('wlCol', 1),
   FOCUS = 0,
@@ -457,6 +457,7 @@ function init() {
     ar: '近期信号的位置（小三角）',
     at: '三角旁边写是什么信号',
     pl: '情景的入场 / 止损 / 目标',
+    en: '条件单里那次触发：圈出K线，画止损到目标',
     ev: '非农、CPI、FOMC 等的公布时间',
     ss: '亚洲、欧洲、美国时段的底色（15m、1h）',
   };

@@ -3731,3 +3731,187 @@ body:not(.wcol) .sym::after {
     }
   }
 }
+
+/* 条件单（2026-12-29，SPEC 3.3.23）：分析页最上面，回答“现在适不适合入场”。顶上一排小格是各周期满足几项，
+   下面三项依次是趋势、位置、K线信号（✓ 满足 / 等 / — 不看），指标一行小字，最后是规则算出的参考价 */
+@media (min-width: 1280px) {
+  :root {
+    --pw: 364px;
+  }
+}
+.ent {
+  margin-bottom: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.etabs {
+  display: flex;
+  gap: 6px;
+}
+.etab {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0 5px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r);
+  background: none;
+  color: var(--mu);
+  font: inherit;
+  font-size: var(--f1);
+  line-height: 1.35;
+  text-align: center;
+  cursor: pointer;
+}
+.etab b {
+  display: block;
+  color: var(--tx);
+  font-size: 15px;
+}
+.etab i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+.etab:hover {
+  border-color: var(--mu);
+}
+.etab.on {
+  border-color: var(--tx);
+  box-shadow: inset 0 0 0 1px var(--tx);
+  background: var(--bg);
+  cursor: default;
+}
+.ehd {
+  margin-top: 14px;
+}
+.ebig {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 2px 0 8px;
+}
+.ebig b {
+  font-size: 40px;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.ebig span {
+  font-size: 15px;
+  font-weight: 600;
+}
+.est {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  border-top: 1px solid var(--bd);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.est {
+  cursor: pointer;
+}
+button.est:hover .et,
+.est.on .et {
+  color: var(--ac);
+}
+.eic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  font-size: var(--f2);
+  font-weight: 700;
+}
+.est.ok .eic {
+  background: var(--up);
+  color: var(--pn);
+}
+.est.wait .eic {
+  border: 2px solid var(--warn);
+  color: var(--warn);
+  font-size: var(--f1);
+}
+.est.no .eic {
+  border: 2px solid var(--bd);
+  color: var(--mu);
+}
+.etx {
+  min-width: 0;
+}
+.et {
+  display: block;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.et small {
+  margin-right: 8px;
+  color: var(--mu);
+  font-size: var(--f2);
+  font-weight: 400;
+}
+.es {
+  display: block;
+  margin-top: 2px;
+  color: var(--mu);
+  font-size: var(--f2);
+  line-height: 1.5;
+}
+.es:empty {
+  display: none;
+}
+.est.no .et {
+  color: var(--mu);
+  font-weight: 500;
+}
+.eaux {
+  padding: 11px 0;
+  border-top: 1px solid var(--bd);
+}
+.eaux div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+.eaux div span {
+  padding: 2px 8px;
+  border: 1px solid var(--bd);
+  border-radius: 99px;
+  color: var(--mu);
+  font-size: var(--f2);
+}
+.epl {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  padding: 11px 13px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r);
+  background: var(--bg);
+}
+.epl small {
+  display: block;
+  color: var(--mu);
+  font-size: var(--f1);
+}
+.epl b {
+  font-size: 15px;
+}
+.epl.none b {
+  color: var(--mu);
+}
+.enote {
+  margin: 8px 0 0;
+  line-height: 1.5;
+}
