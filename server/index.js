@@ -29,6 +29,7 @@ const { createWatch, parseWatch } = require('./watch');
 const { createAiLog, parseBias, cleanMeta } = require('./ailog');
 const { createJournal } = require('./journal');
 const { createPosWatch, parsePos } = require('./poswatch');
+const { createEntryWatch } = require('./entrywatch');
 const { createCftc, CODE: CFTC_CODE } = require('./cftc');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -189,6 +190,13 @@ const posw = createPosWatch({
   cirra,
   file: E.CIRRA_POS_FILE || path.join(ROOT, 'var', 'poswatch.json'),
 });
+/* 入场条件看守：页面关着时也看条件单的三项凑齐没有，交给 Cirra（见 entrywatch.js）。开关同样在预警页“页面关着也说”里，默认不说 */
+const entw = createEntryWatch({
+  list: parseWatch('gold', { keys: KEYS, tfs: TFS }),
+  candles: (src, s, tf, n) => SRCS[src].candles(s, tf, n),
+  cirra,
+  file: E.CIRRA_ENTRY_FILE || path.join(ROOT, 'var', 'entrywatch.json'),
+});
 /* 收 POST 的地址和请求体上限 */
 const POSTS = { '/api/cirra/notify': 4096, '/api/cirra/prefs': 256, '/api/ai/analyze': 65536, '/api/journal': 16384 };
 /* 读请求体：超过 max 字节返回 null（多出来的读掉丢弃，好正常回 413） */
@@ -227,7 +235,7 @@ const server = http.createServer(async (req, res) => {
   /* 桌宠 Cirra 与 AI 分析。POST 必须带本机页面的 Origin、Content-Type 为 JSON（外站网页发不了：不回 CORS 头，预检过不去）、请求体不超过 POSTS 的上限；
      预警的 kind 只认预设的几种，表情按 kind 定，不收页面传来的表情。她没开时也回 200（ok: false），页面只显示状态。
      watch：常驻预警负责的品种和周期；ask：页面要不要显示“让 Cirra 分析” */
-  if (u.pathname === '/api/cirra/status') return json(res, 200, { ...(await cirra.status()), file: cirra.file, watch: watch.list(), pos: posw.status(), ask: ASK });
+  if (u.pathname === '/api/cirra/status') return json(res, 200, { ...(await cirra.status()), file: cirra.file, watch: watch.list(), pos: posw.status(), ent: entw.status(), ask: ASK });
   if (isPost) {
     if (!req.headers.origin || !ORIGINS.has(req.headers.origin)) return json(res, 403, { error: 'forbidden' });
     if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return json(res, 415, { error: '只收 application/json' });
@@ -255,10 +263,12 @@ const server = http.createServer(async (req, res) => {
         return json(res, 500, { error: e.message });
       }
     }
-    /* 持仓看守的两个开关：{ sl, ck }，在页面预警页的“页面关着也说”里勾 */
+    /* 持仓看守的两个开关 { sl, ck }、入场条件看守的开关 { en }：只改带来的那一组。在页面预警页的“页面关着也说”里勾 */
     if (u.pathname === '/api/cirra/prefs') {
-      if (!b || typeof b != 'object' || Array.isArray(b)) return json(res, 400, { error: '须为 { sl, ck }' });
-      return json(res, 200, { ok: true, pos: posw.setPrefs({ sl: b.sl, ck: b.ck }) });
+      if (!b || typeof b != 'object' || Array.isArray(b)) return json(res, 400, { error: '须为 { sl, ck } 或 { en }' });
+      if ('en' in b) entw.setPrefs({ en: b.en });
+      if ('sl' in b || 'ck' in b) posw.setPrefs({ sl: b.sl, ck: b.ck });
+      return json(res, 200, { ok: true, pos: posw.status(), ent: entw.status() });
     }
     if (!b || typeof b.text != 'string' || !b.text.trim() || !Object.hasOwn(KIND, b.kind)) return json(res, 400, { error: `须有 text，kind 须为 ${Object.keys(KIND).join('/')}` });
     const r = await cirra.send({ text: b.text, emotion: KIND[b.kind], kind: b.kind });
@@ -386,6 +396,7 @@ server.listen(PORT, HOST, () => {
   const st = store.list();
   watch.start();
   posw.start();
+  entw.start();
   const ps = posw.status();
   if (ps.on) console.log(`持仓看守：${ps.symbols.join('、')}（止损 / 止盈${ps.prefs.sl ? '说' : '不说'}，开仓体检${ps.prefs.ck ? '说' : '不说'}；在页面预警页的“页面关着也说”里改）`);
   console.log(`本地K线存储：${st.length ? st.map(s => `${s.instrumentId}/${s.interval} ${s.count}根`).join('，') : '暂无（打开页面后开始积累）'}`);

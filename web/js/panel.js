@@ -177,7 +177,7 @@ ${aiBlock()}
    看法是先趋势、再位置、再K线信号，指标只作辅助。三项的判断在 core/summary.js 的 entryCheck，都是现有规则的结果，这里只管摆出来：
    顶上一排小格是日线 / 4 小时 / 1 小时（再加当前周期，如果不在这三个里）各满足几项，点一格切到那个周期；
    下面是当前周期的三项（点“位置”在图上标出那条价位，点“K线信号”定位到触发的那根K线）、辅助指标、规则算出的入场 / 止损 / 目标。
-   只写满足几项，不写“可以买”：情景规则回测没有可靠优势 */
+   只写满足几项，不写“可以买”；“3 / 3”下面紧跟着写明历史上凑齐后入场不比随便入场好，免得一看到满足就想进场 */
 const ENT_TFS = ['1d', '4h', '1h'];
 let entMemo = { k: '', at: 0, v: {} };
 /* 别的周期各满足几项：用已经加载的K线按同一套规则算。实时报价每跳都会 refresh，这几个周期 5 秒内不重算 */
@@ -241,6 +241,7 @@ function entCard(m) {
     .join('')}</div>
 <div class="ehd"><span class="lbl">${TFN[tf]} · ${side}的条件</span></div>
 <div class="ebig"><b>${e.n} / 3</b><span>${head}</span></div>
+<p class="mu sm enote" title="黄金、比特币的日线、4 小时、1 小时回测，见 docs/BACKTEST.md 第 20 节">历史上三项凑齐后入场，不比随便入场好。当检查清单用，不是买卖建议。</p>
 ${step(0, '趋势', trend, trend.want ? `大周期${BT[trend.want]}` : trend.conflict ? '大周期互相打架' : '大周期没有方向', chain ? `${chain}。${trend.want ? `只看${side}的机会` : '先不做'}` : '没有更大周期的数据，只按本周期看')}
 ${step(
   1,
@@ -280,7 +281,6 @@ ${step(
 )}
 <div class="eaux"><span class="lbl">指标 · 只作辅助，不计入上面三项</span><div>${aux.map(c => `<span>${c}</span>`).join('')}</div></div>
 <div class="epl${pl ? '' : ' none'}" title="${pl ? '规则按触发的那根K线算出来的参考价：入场 = 那根K线的收盘，止损 = 它的极值或价位外 0.25 ATR，目标 = 下一个反向关键价位（不足 1 倍风险时用 2 倍风险）' : '三项都满足时，这里写规则算出的入场、止损、目标'}">${cell('入场参考', pl ? f(pl.entry) : '—')}${cell('止损', pl ? f(pl.stop) : '—')}${cell('目标', pl ? f(pl.tgt) : '—')}${cell('盈亏比', pl ? '1 : ' + pl.rr.toFixed(1) : '—')}</div>
-<p class="mu sm enote">只说规则里满足了几项，不是买卖建议：这套规则回测没有发现可靠优势。</p>
 </section>
 `;
 }
@@ -471,12 +471,12 @@ ${more('什么时候响', '按品种记在这个浏览器里，换周期也在�
           )
         : ''),
     /* 提醒哪几类：设置一类，默认收着，标题上写开着几项 */
-    kinds = ['lv', 'ml', 'sc', 'sl', 'ck', 'ev'],
+    kinds = ['en', 'lv', 'ml', 'sc', 'sl', 'ck', 'ev'],
     alo = blk(
       'alo',
       `提醒哪几类 <span class="mu">开着 ${kinds.filter(k => AL[k]).length} / ${kinds.length}</span>`,
-      `<div class="opts">${opt('lv', '到达关键价位', '价格进入关键价位 ±0.15 ATR')}${opt('ml', '我画的线', '价格进入我画的线 ±0.15 ATR。交给 Cirra 时算在“关键价位”那一项里')}${opt('sc', '情景触发 / 失效', '价格行为情景状态变化')}${opt('sl', '接近我的止损 / 止盈', '距离 0.5 ATR 以内（eToro 持仓）')}${opt('ck', '开仓体检', '新开一笔时对照我的守则，说哪几条没守（eToro 持仓，每分钟看一次；守则在交易页定）')}${opt('ev', '重要经济事件', `${ccyOf().join(' / ')} 高影响事件公布前 30 / 5 分钟；BLS 公布新的非农、CPI 时（需本地代理）`)}</div>
-<div class="note2">价位、情景、止损止盈只监控当前品种和周期，需保持页面打开；开启后自动连接实时行情。${np}。</div>`,
+      `<div class="opts">${opt('en', '入场条件凑齐', `条件单的三项（趋势、位置、K线信号）都满足时。日线、4 小时、1 小时一起看，同一次触发只提醒一次`)}${opt('lv', '到达关键价位', '价格进入关键价位 ±0.15 ATR')}${opt('ml', '我画的线', '价格进入我画的线 ±0.15 ATR。交给 Cirra 时算在“关键价位”那一项里')}${opt('sc', '情景触发 / 失效', '价格行为情景状态变化')}${opt('sl', '接近我的止损 / 止盈', '距离 0.5 ATR 以内（eToro 持仓）')}${opt('ck', '开仓体检', '新开一笔时对照我的守则，说哪几条没守（eToro 持仓，每分钟看一次；守则在交易页定）')}${opt('ev', '重要经济事件', `${ccyOf().join(' / ')} 高影响事件公布前 30 / 5 分钟；BLS 公布新的非农、CPI 时（需本地代理）`)}</div>
+<div class="note2">只监控当前品种；价位、情景、止损止盈只看当前周期。需保持页面打开（放在后台标签页、最小化都行）；开启后自动连接实时行情。${np}。</div>`,
       '',
       0
     );
@@ -615,6 +615,7 @@ function initPanel() {
       return;
     }
     /* 持仓看守的两个开关：存在代理那边（cirra.js） */
+    if (c.dataset.cie) return ciEntSet(c.checked);
     if (c.dataset.cip) return ciPosSet(c.dataset.cip, c.checked);
     if (!c.dataset.al) return;
     AL[c.dataset.al] = c.checked ? 1 : 0;
