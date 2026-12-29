@@ -6,8 +6,8 @@ const { replay, replayAll, walk, boot } = require('../tools/entry-study');
 const view = s => ({ ts: s.ts, want: s.want, n: s.n, d: s.d, ev: s.ev && { ...s.ev } });
 
 test('不偷看未来：把某一刻之后的K线整个换掉，这一刻以前的条件单不变', () => {
-  const all = walk(3, '1d', 900),
-    at = all['1d'][600].timestamp,
+  const all = walk(3, '1d', 1000),
+    at = all['1d'][850].timestamp,
     cutAll = Object.fromEntries(
       Object.entries(all).map(([k, b]) => [
         k,
