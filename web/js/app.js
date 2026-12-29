@@ -178,6 +178,40 @@ async function load() {
   loadTrades();
   if (TAB == 'ev') loadNews();
 }
+/* 实时推送只推进当前周期。别的周期收了新K线就把那个周期重取一遍，不然条件单顶上那排小格、入场条件的提醒会一直停在打开页面时的样子。
+   只在实时开着、还有报价时取（休市不取）；取回来的还没有新的一根（代理有几分钟缓存）就先不换，下一分钟再看：
+   那时最后一根的数可能是收盘前的，当成已收盘会算错 */
+let frBusy = 0;
+async function freshen() {
+  if (frBusy || !live || !unsub || ['demo', 'csv', 'history'].includes(cur.src)) return;
+  if (liveQ == null || Date.now() - liveQ > 20 * 60e3) return;
+  const it = cur,
+    src = cur.src,
+    all = ALL,
+    lastTs = b => b[b.length - 1].timestamp,
+    due = TFS.filter(k => k != tf && all[k] && nxt(k, lastTs(all[k])) <= Date.now());
+  if (!due.length) return;
+  frBusy = 1;
+  try {
+    const rs = await Promise.allSettled(due.map(k => AD[src].history(it, k)));
+    if (cur !== it || cur.src !== src || ALL !== all) return;
+    let ch = 0;
+    due.forEach((k, i) => {
+      const v = rs[i].value;
+      if (k == tf || !v || !v.length || lastTs(v) <= lastTs(all[k])) return;
+      all[k] = v;
+      C[k] = ctx(k, v);
+      ch = 1;
+    });
+    if (ch) {
+      entMemo.k = '';
+      refresh();
+    }
+  } finally {
+    frBusy = 0;
+  }
+}
+setInterval(freshen, 60e3);
 /* 只切换周期按钮的选中状态（不重新加载） */
 function setTfBtn(k) {
   tf = k;

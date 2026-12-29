@@ -99,3 +99,39 @@ function alText(h, { sym, name, T, px, dp = 2 }) {
     ck: 'scx',
   };
 }
+/* 入场条件凑齐（页面 alerts.js 和代理 server/entrywatch.js 共用）。满没满足只看 entryCheck（core/summary.js）的结果，这里不另设门槛，
+   只管“同一次触发只说一次”。es：{ 周期: entryCheck 的返回值 }；st：{ 周期: 说过的触发 }（原地更新）。
+   某个周期第一次见到时只记下、不提醒；之后每出现一次新的触发K线、三项又都满足，返回一条 { T, e }。
+   价格来回晃、三项掉了又凑齐，只要还是同一根触发K线就不再说 */
+function entryAlerts(es, st) {
+  const out = [];
+  for (const T of Object.keys(es)) {
+    const e = es[T];
+    if (!e) continue;
+    const g = e.n == 3 ? e.steps.candle.trig : null,
+      k = g && entryKey(g);
+    if (!st[T]) st[T] = k ? [k] : [];
+    else if (k && !st[T].includes(k)) {
+      st[T] = [...st[T], k].slice(-20);
+      out.push({ T, e });
+    }
+  }
+  return out;
+}
+const entryKey = g => g.dir + '|' + g.ts;
+/* 那一条的文字：只说条件凑齐了，不说可以买、可以卖 */
+function entryText({ T, e }, { sym, name, dp = 2 }) {
+  const f = v => v.toFixed(dp),
+    { place, candle } = e.steps,
+    g = candle.trig,
+    p = e.plan,
+    side = e.want > 0 ? '做多' : '做空',
+    lw = e.want > 0 ? '支撑' : '阻力',
+    big = e.want > 0 ? '偏多' : '偏空';
+  return {
+    text: `${sym} ${TFN[T]} ${side}的三项条件都满足了：大周期${big}，回到${lw} ${f(place.lv.price)}，${g.ago ? g.ago + ' 根前' : '刚'}收出${g.shape}。规则算的入场参考 ${f(p.entry)} / 止损 ${f(p.stop)} / 目标 ${f(p.tgt)}（1:${p.rr.toFixed(1)}）。只是条件凑齐，不是买卖建议`,
+    say: `${name} ${TFN[T]}上，${side}的三项条件都满足了：大周期${big}，在${lw} ${f(place.lv.price)} 附近收出${g.shape}。只是条件凑齐，回测没发现可靠优势，你自己再看看`,
+    kind: 'en',
+    ck: 'en',
+  };
+}

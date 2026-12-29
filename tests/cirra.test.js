@@ -228,6 +228,7 @@ test('代理 /api/cirra/notify：只收本机页面的 JSON；表情按 kind 定
     CIRRA_WATCH: 'off', // 测试里不让常驻预警去取行情
     CIRRA_POS: 'off', // 也不让持仓看守去取持仓
     CIRRA_POS_FILE: path.join(d, 'pos.json'),
+    CIRRA_ENTRY_FILE: path.join(d, 'entry.json'),
     AI_DAILY: '2',
     AI_LOG_DIR: path.join(d, 'ai'),
   });
@@ -249,7 +250,12 @@ test('代理 /api/cirra/notify：只收本机页面的 JSON；表情按 kind 定
       JSON.stringify({ text: '离你的止损只差 0.4 个 ATR', kind: 'dn', emotion: 'happy' })
     );
     assert.deepEqual([ok.status, ok.json], [200, { ok: true }]);
-    assert.deepEqual(c.got[0].body, { text: '离你的止损只差 0.4 个 ATR', emotion: 'worried', source: 'market', kind: 'dn' });
+    assert.deepEqual(c.got[0].body, {
+      text: '离你的止损只差 0.4 个 ATR',
+      emotion: 'worried',
+      source: 'market',
+      kind: 'dn',
+    });
     /* 状态：她在、常驻预警看哪些；“让 Cirra 分析”默认收起（没写 CIRRA_ASK） */
     const st = (await req(port, 'GET', '/api/cirra/status')).json;
     assert.deepEqual([st.running, st.file, Array.isArray(st.watch), st.ask], [true, file, true, false]);
@@ -261,6 +267,12 @@ test('代理 /api/cirra/notify：只收本机页面的 JSON；表情按 kind 定
     const pf = await prefs({ ...J, origin: O }, '{"sl":1,"ck":0,"x":"y"}');
     assert.deepEqual([pf.status, pf.json.ok, pf.json.pos.prefs], [200, true, { sl: 1, ck: 0 }]);
     assert.deepEqual((await req(port, 'GET', '/api/cirra/status')).json.pos.prefs, { sl: 1, ck: 0 });
+    /* 入场条件看守的开关：默认不说；改它不动持仓那两个，反过来也是 */
+    assert.deepEqual([st.ent.on, st.ent.prefs, st.ent.tfs], [true, { en: 0 }, ['1d', '4h', '1h']]);
+    const pe = await prefs({ ...J, origin: O }, '{"en":1}');
+    assert.deepEqual([pe.json.ent.prefs, pe.json.pos.prefs], [{ en: 1 }, { sl: 1, ck: 0 }]);
+    assert.deepEqual((await prefs({ ...J, origin: O }, '{"sl":0,"ck":0}')).json.ent.prefs, { en: 1 });
+    assert.equal((await prefs({ ...J, origin: O }, '{"en":0}')).json.ent.prefs.en, 0);
     assert.equal((await req(port, 'POST', '/api/candles', { headers: { ...J, origin: O }, body: '{}' })).status, 405);
     /* AI 分析：转给她的 /ask；她拒绝（模块关着）的不占次数；同一份 15 分钟内用上次的；每天上限 AI_DAILY=2 */
     const ai = (prompt, headers = { ...J, origin: O }) =>

@@ -3080,6 +3080,8 @@ body.mlpick #chart * {
   display: flex;
   margin: 6px auto 0;
 }
+.t-en,
+.k-en,
 .t-ml,
 .k-ml {
   --k: var(--ac);

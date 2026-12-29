@@ -50,6 +50,7 @@ function lineText(l, { sym, name, T, px, dp = 2 }) {
 const AL_MAX = 300;
 /* 记录的类型（预警页按它筛） */
 const AL_TY = {
+  en: '入场条件',
   lv: '关键价位',
   ml: '我画的线',
   sc: '情景',
@@ -59,7 +60,7 @@ const AL_TY = {
   ot: '其他',
 };
 /* 交给 Cirra 的类型（alFire 的 ck）→ 记录的类型 */
-const AL_CK = { lv: 'lv', sc: 'sc', scx: 'sc', dn: 'sl', up: 'sl', ev: 'ev', ck: 'ck', cko: 'ck' };
+const AL_CK = { en: 'en', lv: 'lv', sc: 'sc', scx: 'sc', dn: 'sl', up: 'sl', ev: 'ev', ck: 'ck', cko: 'ck' };
 const alTyOf = ck => AL_CK[ck] || 'ot';
 const AL_O = ['bounce', 'break', 'open'];
 function normRec(r) {
