@@ -471,12 +471,12 @@ ${more('什么时候响', '按品种记在这个浏览器里，换周期也在�
           )
         : ''),
     /* 提醒哪几类：设置一类，默认收着，标题上写开着几项 */
-    kinds = ['lv', 'ml', 'sc', 'sl', 'ck', 'ev'],
+    kinds = ['en', 'lv', 'ml', 'sc', 'sl', 'ck', 'ev'],
     alo = blk(
       'alo',
       `提醒哪几类 <span class="mu">开着 ${kinds.filter(k => AL[k]).length} / ${kinds.length}</span>`,
-      `<div class="opts">${opt('lv', '到达关键价位', '价格进入关键价位 ±0.15 ATR')}${opt('ml', '我画的线', '价格进入我画的线 ±0.15 ATR。交给 Cirra 时算在“关键价位”那一项里')}${opt('sc', '情景触发 / 失效', '价格行为情景状态变化')}${opt('sl', '接近我的止损 / 止盈', '距离 0.5 ATR 以内（eToro 持仓）')}${opt('ck', '开仓体检', '新开一笔时对照我的守则，说哪几条没守（eToro 持仓，每分钟看一次；守则在交易页定）')}${opt('ev', '重要经济事件', `${ccyOf().join(' / ')} 高影响事件公布前 30 / 5 分钟；BLS 公布新的非农、CPI 时（需本地代理）`)}</div>
-<div class="note2">价位、情景、止损止盈只监控当前品种和周期，需保持页面打开；开启后自动连接实时行情。${np}。</div>`,
+      `<div class="opts">${opt('en', '入场条件凑齐', `条件单的三项（趋势、位置、K线信号）都满足时。日线、4 小时、1 小时一起看，同一次触发只提醒一次`)}${opt('lv', '到达关键价位', '价格进入关键价位 ±0.15 ATR')}${opt('ml', '我画的线', '价格进入我画的线 ±0.15 ATR。交给 Cirra 时算在“关键价位”那一项里')}${opt('sc', '情景触发 / 失效', '价格行为情景状态变化')}${opt('sl', '接近我的止损 / 止盈', '距离 0.5 ATR 以内（eToro 持仓）')}${opt('ck', '开仓体检', '新开一笔时对照我的守则，说哪几条没守（eToro 持仓，每分钟看一次；守则在交易页定）')}${opt('ev', '重要经济事件', `${ccyOf().join(' / ')} 高影响事件公布前 30 / 5 分钟；BLS 公布新的非农、CPI 时（需本地代理）`)}</div>
+<div class="note2">只监控当前品种；价位、情景、止损止盈只看当前周期。需保持页面打开（放在后台标签页、最小化都行）；开启后自动连接实时行情。${np}。</div>`,
       '',
       0
     );
@@ -615,6 +615,7 @@ function initPanel() {
       return;
     }
     /* 持仓看守的两个开关：存在代理那边（cirra.js） */
+    if (c.dataset.cie) return ciEntSet(c.checked);
     if (c.dataset.cip) return ciPosSet(c.dataset.cip, c.checked);
     if (!c.dataset.al) return;
     AL[c.dataset.al] = c.checked ? 1 : 0;

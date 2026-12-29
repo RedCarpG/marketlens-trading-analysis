@@ -17,8 +17,9 @@ const FILE = path.join(os.homedir(), '.cirra', 'endpoint.json');
 const EMOTIONS = ['neutral', 'happy', 'sad', 'surprised', 'sleepy', 'worried'];
 /* 预警类型 → 她的表情（页面不传表情，由这里决定）。scx = 情景失效 / 到目标 / 被取代；test = “试一下”；
    ck / cko = 开仓体检：有守则没守 / 都守住了（句子里只有守则的名字，没有金额）；
+   en = 入场条件凑齐（条件单三项都满足）；
    ml = 到了我画的线（和 lv 分开：她的插件自己盯着同一个品种时会丢掉页面转来的 lv，画的线只有页面知道） */
-const KIND = { lv: 'neutral', ml: 'neutral', sc: 'surprised', scx: 'neutral', dn: 'worried', up: 'happy', ev: 'surprised', ck: 'worried', cko: 'happy', test: 'happy' };
+const KIND = { en: 'surprised', lv: 'neutral', ml: 'neutral', sc: 'surprised', scx: 'neutral', dn: 'worried', up: 'happy', ev: 'surprised', ck: 'worried', cko: 'happy', test: 'happy' };
 /* 她的气泡显示时截到 200 字，这里先截好 */
 const clip = s => [...String(s == null ? '' : s).replace(/\s+/g, ' ').trim()].slice(0, 200).join('');
 

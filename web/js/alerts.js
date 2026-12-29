@@ -18,16 +18,19 @@ const Alerts = {
 };
 Alerts.register((s, c) => console.log('[signal]', c.symbol, c.tf, s.t));
 /* ===== 价格预警：关键价位 / 情景触发与失效 / 接近我的止损止盈（重要经济事件的提醒在 events.js，共用这里的布防与发出） =====
-   只监控当前品种和周期，需页面保持打开；开启时自动连接实时行情。每次刷新（实时推送约每 300ms 一次）检查一遍。
+   只监控当前品种和周期（入场条件看日线、4 小时、1 小时和当前周期），需页面保持打开；开启时自动连接实时行情。每次刷新（实时推送约每 300ms 一次）检查一遍。
    去重：每个提醒有“布防”状态——第一次见到时若已在触发范围内则不提醒（作为基准），触发后要离开足够远才重新布防；
    切换品种/周期时清空状态重新建立基准，避免一打开就被历史状态刷屏 */
-/* ck：开仓体检（新开一笔时对照我的守则，见 journal.js 的 checkNewPositions）；ml：我画的线 */
-let AL = { on: 0, lv: 1, sc: 1, sl: 1, ev: 1, ck: 1, ml: 1, ...LS.get('alerts', {}) },
+/* en：入场条件凑齐；ck：开仓体检（新开一笔时对照我的守则，见 journal.js 的 checkNewPositions）；ml：我画的线 */
+let AL = { on: 0, en: 1, lv: 1, sc: 1, sl: 1, ev: 1, ck: 1, ml: 1, ...LS.get('alerts', {}) },
   /* 预警记录：存在浏览器本地（marketlens.allog），新的在前，最多 AL_MAX 条；整理和“之后怎样了”的判定在 core/alertlog.js */
   alLog = normLog(LS.get('allog', [])),
   alArm = {},
   alSc = null,
-  alKey = '';
+  alKey = '',
+  /* 入场条件说过哪些触发：按品种记，换周期不清（几个周期一直都在看），见 core/alertrules.js 的 entryAlerts */
+  alEn = {},
+  alEnKey = '';
 function alArmCheck(k, near, far, msg, kind, say) {
   if (armStep(alArm, k, near, far)) alFire(msg, kind, say);
 }
@@ -36,14 +39,28 @@ function evalAlerts(m) {
   const now = bars[bars.length - 1].close,
     x = m.t.a.a,
     key = cur.sym + '|' + tf;
+  const ek = cur.sym + '|' + cur.src;
+  if (!alKey || alEnKey !== ek) {
+    alEnKey = ek;
+    alEn = {};
+  }
   if (alKey !== key) {
     alKey = key;
     alArm = {};
     alSc = null;
   }
+  /* 入场条件凑齐：和分析页条件单同一份结果（entryCheck），条件单顶上那排小格的几个周期都看 */
+  const done = new Set();
+  if (AL.en)
+    entryAlerts({ ...entOthers(now), [tf]: entryCheck({ tf, m, px: now }) }, alEn).forEach(h => {
+      const s = entryText(h, { sym: cur.sym, name: ciName(), dp: cur.p });
+      if (h.T == tf) done.add(entryKey(h.e.steps.candle.trig));
+      alFire(s.text, s.kind, s.say, s.ck, { tf: h.T, go: h.T });
+    });
   /* 关键价位和情景：判定和句子与代理的常驻预警共用（core/alertrules.js） */
   const st = { arm: alArm, sc: alSc };
   alCheck(m, tf, now, st, { lv: AL.lv, sc: AL.sc, dp: cur.p }).forEach(h => {
+    if (h.type == 'sc' && done.has(entryKey(h.g))) return; // 同一根K线刚说过条件凑齐，不再弹一条情景触发
     const s = alText(h, { sym: cur.sym, name: ciName(), T: tf, px: now, dp: cur.p });
     alFire(s.text, s.kind, s.say, s.ck, h.type == 'lv' ? { lp: h.l.p, atr: x } : null);
   });
@@ -65,7 +82,7 @@ function evalAlerts(m) {
 }
 /* 发出提醒：页面右下角弹出提示 + 系统通知（已授权时）+ 记入预警记录 + 交给桌宠 Cirra（勾选了这一类时，见 cirra.js）；
    不在预警页时“预警”标签计未读。say 为给 Cirra 念的短句（没有时念 text），ck 为交给她的类型（决定表情，默认同 kind）。
-   ex：记录里多带的东西——ty 记录的类型（不给时从 ck 推出来），价位类另给 lp 价位、atr 当时的 ATR，之后用来判定怎样了 */
+   ex：go 点弹窗或系统通知时切到哪个周期的分析页；其余是记录里多带的东西——tf 不是当前周期时另给，ty 记录的类型（不给时从 ck 推出来），价位类另给 lp 价位、atr 当时的 ATR，之后用来判定怎样了 */
 let alSeq = 0;
 function alFire(text, kind, say, ck = kind, ex) {
   const t = Date.now(),
@@ -74,7 +91,7 @@ function alFire(text, kind, say, ck = kind, ex) {
     id: t.toString(36) + '-' + (alSeq++).toString(36),
     t,
     sym: cur.sym,
-    tf,
+    tf: (ex && ex.tf) || tf,
     ty: (ex && ex.ty) || alTyOf(ck),
     kind,
     text,
@@ -85,14 +102,28 @@ function alFire(text, kind, say, ck = kind, ex) {
   });
   LS.set('allog', alLog);
   if (TAB != 'al') alNew++;
-  toast(text, kind);
+  const go = ex && ex.go ? alGo(cur.sym, ex.go) : null;
+  toast(text, kind, go);
   if ('Notification' in window && Notification.permission === 'granted')
     try {
-      new Notification('MarketLens 预警', { body: text, tag: text });
+      const n = new Notification('MarketLens 预警', { body: text, tag: text });
+      if (go)
+        n.onclick = () => {
+          window.focus();
+          go();
+          n.close();
+        };
     } catch (_) {}
-  cirraSay(say || text, ck);
+  cirraSay(say || text, ck, (ex && ex.tf) || tf);
 }
-function toast(text, kind) {
+/* 点提醒：还在看这个品种时，切到那个周期、展开分析页（条件单在最上面） */
+const alGo = (sym, T) => () => {
+  if (cur.sym != sym) return;
+  setPcol(0);
+  setTab('an');
+  setTf(T);
+};
+function toast(text, kind, go) {
   let box = $('#toasts');
   if (!box) {
     box = document.createElement('div');
@@ -108,7 +139,10 @@ function toast(text, kind) {
     };
   el.className = 'toast t-' + kind;
   el.textContent = text;
-  el.onclick = bye;
+  el.onclick = () => {
+    bye();
+    if (go) go();
+  };
   box.prepend(el);
   setTimeout(bye, 10000);
 }
