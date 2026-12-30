@@ -233,6 +233,8 @@ function show() {
   RIN = safeR();
   chart.setOffsetRightDistance(RIN + RGAP);
   chart.applyNewData(bars);
+  /* 指标结果要等图表库下一轮才算好，refresh 里画的图例拿到的还是上一个周期的数，算好后再画一次 */
+  setTimeout(legend, 30);
   lastPx = null;
   refresh();
   mktPill();

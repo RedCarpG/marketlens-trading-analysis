@@ -95,5 +95,9 @@ test('weekly：没有哪条守则没守两次时，记亏得最多的那一笔�
   /* 没有勾守则、也没亏 */
   const bare = { rv: { ok: true, win: true, t: { id: 'x', openTs: wk + H, closeTs: wk + 2 * H, netProfit: 3 } }, res: checkRules({ ok: true, t: { openTs: wk + H, openRate: 1 } }, normRules({})) };
   assert.equal(weekly([bare], () => null, 2, NOW)[0].lesson, '');
+  /* 没有勾守则、有亏的：不说守住了；写过理由就只带理由 */
+  const lost = { rv: { ok: true, win: false, t: { id: 'y', openTs: wk + H, closeTs: wk + 2 * H, netProfit: -3 } }, res: bare.res };
+  assert.equal(weekly([lost], () => null, 2, NOW)[0].lesson, '');
+  assert.equal(weekly([lost], () => ({ why: '追单', tags: [] }), 2, NOW)[0].lesson, '亏得最多的一笔当时写的是“追单”');
   assert.deepEqual(plain(weekly([], () => null, 3, NOW)), []);
 });
