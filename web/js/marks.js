@@ -980,6 +980,17 @@ function drawMarks(m) {
         labs.push(...r.labs);
       });
     }
+    /* 正在看一笔已平仓的单子（hlPast）：上面这些说的都是今天，变淡 */
+    if (hlPast()) {
+      const dim = c => (/^#[0-9a-f]{6}/i.test(c) ? c.slice(0, 7) + '55' : c);
+      items
+        .filter(i => ['fbLine', 'fbZone', 'fbPos', 'fbBox'].includes(i.name))
+        .forEach(i => ['color', 'pl', 'win', 'loss'].forEach(k => i.extendData[k] && (i.extendData[k] = dim(i.extendData[k]))));
+      labs.forEach(l => {
+        l.kind = 'plain';
+        l.color = l.color.slice(0, 7) + '88';
+      });
+    }
   }
   /* 我画的线（alerts.js）：贯穿的强调色细实线 + 右侧实心标签。预警关着也画，线是按品种存的，换周期也在 */
   if (bars.length && cur.src != 'csv')
@@ -1001,6 +1012,7 @@ function drawMarks(m) {
     scheme,
     WIDE(),
     MK.at,
+    hlPast(),
     items.map(i => [i.name, i.points, i.extendData.text, i.extendData.labs && i.extendData.labs.map(l => l.text)]),
   ]);
   if (sig === ovSig) return;

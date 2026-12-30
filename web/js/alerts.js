@@ -104,17 +104,53 @@ function alFire(text, kind, say, ck = kind, ex) {
   if (TAB != 'al') alNew++;
   const go = ex && ex.go ? alGo(cur.sym, ex.go) : null;
   toast(text, kind, go);
-  if ('Notification' in window && Notification.permission === 'granted')
-    try {
-      const n = new Notification('MarketLens 预警', { body: text, tag: text });
-      if (go)
-        n.onclick = () => {
-          window.focus();
-          go();
-          n.close();
-        };
-    } catch (_) {}
+  sysNotify(text, go);
   cirraSay(say || text, ck, (ex && ex.tf) || tf);
+}
+/* 系统通知：没允许、浏览器不支持或发不出时返回 null */
+function sysNotify(text, go) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return null;
+  try {
+    const n = new Notification('MarketLens 预警', { body: text, tag: text });
+    if (go)
+      n.onclick = () => {
+        window.focus();
+        go();
+        n.close();
+      };
+    return n;
+  } catch (_) {
+    return null;
+  }
+}
+/* 会怎么提醒：总开关下面那一行。warn 时用醒目的颜色 */
+function alHow() {
+  if (!('Notification' in window)) return { warn: 1, text: '只在这个页面里弹窗（浏览器不支持系统通知）' };
+  const p = Notification.permission;
+  if (p === 'granted') return { text: '页面弹窗 + 系统通知' };
+  if (p === 'denied') return { warn: 1, text: '只在这个页面里弹窗。系统通知被浏览器关掉了，在地址栏左边的网站设置里改成允许' };
+  return { text: '页面弹窗；点“试一次”或打开预警时，会问你要不要允许系统通知' };
+}
+/* 试一次：和真的预警走同样的弹窗、系统通知，不进预警记录，也不交给 Cirra（她那块有自己的“试一下”）。
+   结果写在按钮下面：系统通知有没有交出去以浏览器的 show / error 为准，电脑的勿扰模式挡掉的看不出来，所以请用户自己确认 */
+let alTry = '';
+async function alTest() {
+  if ('Notification' in window && Notification.permission === 'default')
+    try {
+      await Notification.requestPermission();
+    } catch (_) {}
+  const text = `试一次：${cur.name} 的提醒会这样弹出来`;
+  toast(text, 'ml');
+  const n = sysNotify(text + ' · ' + new Date().toLocaleTimeString('zh-CN', { hour12: false })),
+    bad = 'Notification' in window && Notification.permission === 'granted' ? '系统通知没发出去' : '系统通知没开';
+  const say = t => {
+    alTry = t;
+    alRedraw();
+  };
+  if (!n) return say(`右下角弹了一条；${bad}，页面不在眼前时你会错过。`);
+  say('右下角弹了一条，系统通知正在发…');
+  n.onshow = () => say('右下角弹了一条，系统通知也发出去了。没看到或没听到声音，检查电脑的通知设置和勿扰模式。');
+  n.onerror = () => say('右下角弹了一条；系统通知没发出去，检查电脑的通知设置。');
 }
 /* 点提醒：还在看这个品种时，切到那个周期、展开分析页（条件单在最上面） */
 const alGo = (sym, T) => () => {
