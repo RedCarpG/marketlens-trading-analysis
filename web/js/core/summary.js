@@ -109,6 +109,36 @@ function entryCheck(o) {
   };
 }
 
+/* 几个周期的方向合成一句话（条件单顶上那行，2026-12-30）：只说一致不一致，不说该不该进场。
+   list：[{ tf, bias（1 / 0 / -1）, ok }]，按从大到小排；K线不足的不参与判断，写在最后。能比的不到两个时返回 '' */
+function tfLine(list) {
+  const use = list.filter(t => t.ok),
+    lack = list.filter(t => !t.ok),
+    nm = a => a.map(t => TFN[t.tf]).join('、'),
+    grp = b => use.filter(t => t.bias === b),
+    [up, down, flat] = [grp(1), grp(-1), grp(0)],
+    part = [
+      [up, '偏多'],
+      [down, '偏空'],
+      [flat, '震荡'],
+    ]
+      .filter(([a]) => a.length)
+      .map(([a, w]) => ({ a, w, i: use.indexOf(a[0]) }))
+      .sort((x, y) => x.i - y.i)
+      .map(({ a, w }) => nm(a) + w)
+      .join('，');
+  if (use.length < 2) return '';
+  const s =
+    flat.length == use.length
+      ? `${nm(use)}都在震荡，没有明确方向`
+      : up.length == use.length || down.length == use.length
+        ? `方向一致：${nm(use)}都${up.length ? '偏多' : '偏空'}`
+        : up.length && down.length
+          ? `方向不一致：${part}`
+          : `还没完全一致：${part}`;
+  return s + (lack.length ? `（${nm(lack)}K线不足，没算进来）` : '');
+}
+
 /* 要留意的地方（0.4.0 起，Cirra“讲盘面”用）。四条固定规则，门槛是先定的起点，没有回测过，用过再调：
      trend  各周期里有偏多也有偏空（K线偏少、数据不足的周期不算，震荡不算反向）
      near   离最近的关键支撑或阻力不到 WATCH_NEAR 个 ATR

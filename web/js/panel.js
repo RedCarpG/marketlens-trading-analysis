@@ -148,10 +148,11 @@ ${
         .join('') || '<div class="empty">暂无</div>';
   /* 规则评分：原来是页面最上面最大的一块（36px 的分数）。项目的定位是“不找进场信号”，回测里评分和情景都约 0R，
      所以降成“价格行为情景”块里的一行正文，评分说明跟在它下面（收着）。算法没动。想放回最上面，把 HERO_SCORE 改成 1 */
-  const scoreRow = `<div class="scr" title="规则评分 0–100：本周期的信号分，加减大周期方向"><span class="mu">规则评分</span><b style="color:${dc(d)}">${m.s} ${vt}</b><span class="tag">${m.st}</span><span class="mu sm scd">本周期 ${a.s}，大周期方向 ${m.adj >= 0 ? '+' : ''}${m.adj}</span></div>
+  /* 2026-12-30 用户定：以条件单为主，评分只作参考。所以这里只写分数，不写“偏多 / 观望 / 已触发”，免得和条件单说两种话 */
+  const scoreRow = `<div class="scr" title="规则评分 0–100：本周期的信号分，加减大周期方向"><span class="mu">规则评分（参考）</span><b>${m.s}</b><span class="mu sm scd">本周期 ${a.s}，大周期方向 ${m.adj >= 0 ? '+' : ''}${m.adj}</span></div>
 <div class="meter sm"><i style="left:${m.s}%"></i></div>
 ${m.why.length ? more(`评分怎么来的（${m.why.length} 条）`, `<ul class="why">${m.why.map(w => `<li>${w}</li>`).join('')}</ul>`) : ''}
-<div class="mu sm scn0">回测里评分和情景都没有可靠优势，只当记录看。</div>`,
+<div class="mu sm scn0">适不适合入场以上面的条件单为准。回测里评分和情景都没有可靠优势，只当记录看。</div>`,
     hero = HERO_SCORE
       ? `<section class="hero">
 <div class="hrow"><span class="lbl">入场时机评分</span><span class="tag">${m.st}</span></div>
@@ -164,7 +165,7 @@ ${evRisk()}
       : entCard(m) + (WIDE() ? '' : posCard(m));
   return `${hero}
 ${blk('lv', `<span title="${tf} 和更大周期的价位，每行写着来自哪些周期">关键价位</span>`, keys, chip('far', '全画到图上'))}
-${blk('sc', `情景和规则评分 <span class="mu">${tf} · 纯K线</span>`, (HERO_SCORE ? '' : scoreRow) + scn, chip('pl', '图上') + '<button class="chip" id="btgo" title="用当前品种的历史K线回测情景、信号和评分（B）">回测</button>', 0)}
+${blk('sc', `价格行为情景 <span class="mu">${tf} · 评分供参考</span>`, scn + (HERO_SCORE ? '' : scoreRow), chip('pl', '图上') + '<button class="chip" id="btgo" title="用当前品种的历史K线回测情景、信号和评分（B）">回测</button>', 0)}
 ${HERO_SCORE && m.why.length ? blk('why', `评分说明 <span class="n">${m.why.length}</span>`, `<ul class="why">${m.why.map(w => `<li>${w}</li>`).join('')}</ul>`, '', 0) : ''}
 ${blk('sg', `近期信号 <span class="n">${sigs.length}</span>`, sgl, chip('ar', '图上'), 0)}
 ${blk('kv', `关键数值 <span class="mu">RSI、ATR、波动状态</span>`, `<div class="row"><span>RSI(14)</span><b>${a.rsi.toFixed(1)}</b></div><div class="row"><span>ATR(14)</span><b>${f(a.a)}</b></div>${volBlock()}${a.hv ? '' : '<div class="row"><span>成交量</span><b class="mu">无（放量项不计分）</b></div>'}`, '', 0)}
@@ -231,6 +232,8 @@ function entCard(m) {
       ...new Set(a.sigs.filter(s => s.i >= m.t.n - 3 && /RSI|MACD|布林|EMA/.test(s.t)).map(s => s.t)),
     ],
     pl = e.plan,
+    /* 三个周期都取到了才写这一句，免得加载途中跳来跳去 */
+    tfl = ENT_TFS.every(t => C[t]) ? tfLine(ENT_TFS.map(t => ({ tf: t, bias: C[t].bias, ok: !!(C[t].a && C[t].ok) }))) : '',
     cell = (k, v) => `<span><small>${k}</small><b>${v}</b></span>`;
   return `<section class="ent">
 <div class="etabs">${tabs
@@ -240,6 +243,7 @@ function entCard(m) {
       return `<button class="etab${t == tf ? ' on' : ''}" data-etf="${t}" title="${TFN[t]}：${x ? `三项里满足 ${x.n} 项` : '还没有数据'}。点一下切到这个周期"><b>${x ? x.n + ' / 3' : '—'}</b><span><i style="background:${c}"></i>${TFN[t]}</span></button>`;
     })
     .join('')}</div>
+${tfl ? `<p class="etl" title="按各周期的 EMA20 / EMA50 判断，只说方向。上面的“满足几项”还要看位置和K线信号">${tfl}</p>` : ''}
 <div class="ehd"><span class="lbl">${TFN[tf]} · ${side}的条件</span></div>
 <div class="ebig"><b>${e.n} / 3</b><span>${head}</span></div>
 <p class="mu sm enote" title="黄金、比特币的日线、4 小时、1 小时回测，见 docs/BACKTEST.md 第 20 节">历史上三项凑齐后入场，不比随便入场好。当检查清单用，不是买卖建议。</p>
