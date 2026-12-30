@@ -48,6 +48,11 @@ const API = [
   // 预警的判定与句子
   'alCheck',
   'alText',
+  // 入场条件凑齐的判定、去重与句子（0.5.0 起）
+  'entryCheck',
+  'entryAlerts',
+  'entryKey',
+  'entryText',
   // 情境（0.3.0 起）：波动状态（0.4.0 起）；相关品种最近动了多少、和它同向还是反向；期货持仓（CFTC 每周报告）的净多和排位
   'volState',
   'volText',

@@ -40,7 +40,7 @@ function http({ apiKey, userKey, baseUrl }) {
   return { get, cached };
 }
 
-function createClient({ apiKey, userKey, baseUrl, symbolMap = {}, store = null }) {
+function createClient({ apiKey, userKey, baseUrl, symbolMap = {}, store = null, reuse = false }) {
   const { get, cached } = http({ apiKey, userKey, baseUrl }), ids = new Map(Object.entries(symbolMap));
   /* v2 按 symbol 精确查询；v1 search 是前缀匹配且分页，GOLD 会被 GOLD.24-7、各期货合约挤出第一页 */
   async function resolve(sym) {
@@ -59,7 +59,13 @@ function createClient({ apiKey, userKey, baseUrl, symbolMap = {}, store = null }
       .filter(b => Number.isFinite(b.timestamp) && Number.isFinite(b.close)).sort((a, b) => a.timestamp - b.timestamp);
     return store && keep ? store.merge(id, tf, fresh) : fresh;
   }
-  const raw = (id, tf) => cached(`c:${id}:${tf}`, TTL[tf], () => fetch1000(id, tf));
+  /* reuse（跑一次就退的命令用，内存里的缓存留不到下一次）：4 小时起的周期，存着的最后一根还没走完，说明它之前的都是收盘后取的，直接用；
+     最后那根的价格是旧的，所以要看现价的 1 小时及以下照样重取 */
+  const kept = (id, tf) => {
+    const b = reuse && store && STEP[tf] >= STEP['4h'] ? store.load(id, tf) : [];
+    return b.length && Date.now() < b[b.length - 1].timestamp + STEP[tf] ? b : null;
+  };
+  const raw = (id, tf) => cached(`c:${id}:${tf}`, TTL[tf], async () => kept(id, tf) || fetch1000(id, tf));
   /* 后台补拉：把本地已存过的每个品种/周期重新拉一次（绕过缓存），保证长时间不开页面时 15m 等短周期也不断档 */
   async function refreshStored() {
     if (!store) return 0;
@@ -136,7 +142,7 @@ function pickPrice(c, mode) {
 /* 共用一条上游 WebSocket，按 instrumentId 引用计数订阅。
    文档称 instrument:<id> 无需鉴权，但实测（2026-10-22）未鉴权会返回 SessionNotAuthenticated，所以连上后先 Authenticate 再订阅 */
 class Upstream {
-  constructor(url, keys) { this.url = url; this.keys = keys; this.subs = new Map(); this.ws = null; this.authed = false; this.retry = 0; }
+  constructor(url, keys, { warn = console.warn } = {}) { this.warn = warn; this.url = url; this.keys = keys; this.subs = new Map(); this.ws = null; this.authed = false; this.retry = 0; }
   add(id, fn) {
     let s = this.subs.get(id);
     if (!s) { s = new Set(); this.subs.set(id, s); this.send('Subscribe', [id]); }
@@ -157,7 +163,7 @@ class Upstream {
     ws.on('open', () => ws.send(JSON.stringify({ id: randomUUID(), operation: 'Authenticate', data: { userKey: this.keys.userKey, apiKey: this.keys.apiKey } })));
     ws.on('message', d => {
       let m; try { m = JSON.parse(d); } catch { return; } // 上游偶尔发送非 JSON 帧（如 \u0000）
-      if (m.operation && m.success === false) console.warn(`[etoro ws] ${m.operation} 失败：${m.errorCode || ''} ${m.errorMessage || ''}`);
+      if (m.operation && m.success === false) this.warn(`[etoro ws] ${m.operation} 失败：${m.errorCode || ''} ${m.errorMessage || ''}`);
       if (m.operation === 'Authenticate' && m.success) { this.authed = true; this.retry = 0; if (this.subs.size) this.send('Subscribe', [...this.subs.keys()]); }
       for (const x of m.messages || []) {
         const s = this.subs.get(+String(x.topic).split(':')[1]);
@@ -171,7 +177,7 @@ class Upstream {
       this.ws = null;
       if (this.subs.size) setTimeout(() => this.ensure(), Math.min(30e3, 1e3 * 2 ** this.retry++));
     });
-    ws.on('error', e => console.warn('[etoro ws]', e.message));
+    ws.on('error', e => this.warn(`[etoro ws] ${e.message}`));
   }
   send(op, list) {
     if (!this.ws || !this.authed || this.ws.readyState !== WebSocket.OPEN) return;
@@ -182,4 +188,4 @@ class Upstream {
   close() { const w = this.ws; this.ws = null; if (w) w.close(); }
 }
 
-module.exports = { TFS, createClient, createTrader, advance, pickPrice, Upstream, toMonths };
+module.exports = { TFS, createClient, createTrader, advance, pickPrice, Upstream, toMonths, utc };

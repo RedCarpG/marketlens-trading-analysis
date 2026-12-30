@@ -32,6 +32,7 @@ powershell -File tools\autostart.ps1 install
 
 | 接口 | 说明 |
 |---|---|
+| `GET /ping` | 给别的程序认它用：`{ app: "marketlens", version, api, busy, core }`。`version` 是软件版本，`api` 是对外接口的版本（改了意思或删了才加一），`core` 是 marketlens-core 的版本；`busy` 为真时正等着 AI 分析的回答，现在关掉会丢 |
 | `GET /api/sources` | 各数据服务是否可用（eToro 是否配置密钥）、已导入的本地历史数据集（名称、周期、根数、起止） |
 | `GET /api/fx?ccy=EUR\|CNY` | 汇率：`{ ccy, src, rates: [[日期, 1 美元 = ? 目标货币], …], now: { rate, time } }`，交易页把美元金额换成欧元 / 人民币用。优先 eToro 外汇品种日线（EURUSD 取倒数、USDCNH 离岸人民币，需行情密钥），取不到用 Yahoo（EUR=X、CNY=X）；缓存 10 分钟 |
 | `GET /api/candles?src=&symbol=&interval=&count=` | 标准化K线数组（旧到新）；`src` 为 etoro / yahoo / history，`interval` 为 15m/1h/4h/1d/1w/1M，`count` 1–8000，默认 500；Yahoo 代码如 `GC=F`（需 URL 编码），本地历史为数据集名称如 `gc` |
@@ -51,6 +52,22 @@ powershell -File tools\autostart.ps1 install
 | `GET /api/health` | 是否已配置行情密钥（keys）、交易密钥（trade）、实时报价口径 |
 
 所有 `/api/` 请求只接受以 `127.0.0.1:端口` / `localhost:端口` 访问，带其他来源的 Origin 一律拒绝（防止其他网站通过 DNS 重绑定读取数据）。
+
+## 软件没开时查一次（server/ask.js）
+
+给别的程序用，跑一次就退，不用先开代理：
+
+| 命令 | 标准输出 | 说明 |
+|---|---|---|
+| `node server/ask.js quote GOLD --json` | `{"schema":1,"symbol":"GOLD","price":2650.5,"time":1798624800000}` | eToro 的一笔实时报价，要行情密钥。`price` 按 `ETORO_PRICE`（默认买价 bid），`time` 是报价时间（毫秒，UTC），休市时是最后一笔的时间。最多等 15 秒 |
+| `node server/ask.js watch --json` | `{"schema":1,"say":[{"kind":"dn","text":"…"}]}` | 把持仓看守和入场条件看守各跑一轮，有话要说就回，没有就是空数组。最多 40 秒 |
+
+- 标准输出只有一份 JSON，中文写成 `\uXXXX`。出错时标准输出是空的，退出码不是 0（用法不对 2，别的 1），原因在标准错误。
+- `watch` 的开关就是预警页“页面关着也说”里那几个，默认都关；关着时不取数、回空的。软件开着时也回空的，由它自己说。
+- `kind`：`dn` / `up` 离止损 / 止盈近了，`ck` / `cko` 新开的一笔有守则没守 / 都守住了，`en` 入场条件凑齐。`text` 里有价位，没有金额、数量、盈亏。
+- 回了就算说过，下次不再回。一次只跑一个，隔 1 到 10 分钟跑一次；隔了超过 30 分钟，止损 / 止盈会重新建立基准，不补说。
+- 有话要说、但另一个看守出错时照样回，退出码是 0，问题写在标准错误。
+- 1 小时图的 ATR 存在 `var/poswatch.json`，走到下一根才重取；4 小时起的K线用 `var/candles` 里存着的，走完一根才重取。入场条件要看现价，所以它开着时每次仍取一次 1 小时K线。
 
 ## 个人交易记录（只读）
 
