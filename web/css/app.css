@@ -3803,6 +3803,11 @@ body:not(.wcol) .sym::after {
   background: var(--bg);
   cursor: default;
 }
+.etl {
+  margin: 10px 0 0;
+  font-weight: 600;
+  line-height: 1.5;
+}
 .ehd {
   margin-top: 14px;
 }

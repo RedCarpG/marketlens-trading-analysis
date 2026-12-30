@@ -268,3 +268,16 @@ test('entryCheck：价位离得远是 wait，回到 ENTRY_NEAR 个 ATR 以内、
   if (farE.steps.place.lv.price === sup.p)
     assert.deepEqual([farE.steps.place.ok, farE.steps.candle.ok, farE.n], ['wait', 'no', 1]);
 });
+
+test('tfLine：几个周期方向一致、相反、有震荡、都震荡、K线不足时各说什么；不出现进场建议', () => {
+  const f = get('tfLine'),
+    mk = (...b) => ['1d', '4h', '1h'].map((tf, i) => ({ tf, bias: b[i], ok: b[i] != null }));
+  assert.equal(f(mk(1, 1, 1)), '方向一致：日线、4 小时、1 小时都偏多');
+  assert.equal(f(mk(-1, -1, -1)), '方向一致：日线、4 小时、1 小时都偏空');
+  assert.equal(f(mk(-1, 1, 1)), '方向不一致：日线偏空，4 小时、1 小时偏多');
+  assert.equal(f(mk(1, 0, -1)), '方向不一致：日线偏多，4 小时震荡，1 小时偏空');
+  assert.equal(f(mk(0, 1, 1)), '还没完全一致：日线震荡，4 小时、1 小时偏多');
+  assert.equal(f(mk(0, 0, 0)), '日线、4 小时、1 小时都在震荡，没有明确方向');
+  assert.equal(f(mk(1, 1, null)), '方向一致：日线、4 小时都偏多（1 小时K线不足，没算进来）');
+  assert.equal(f(mk(1, null, null)), '');
+});
