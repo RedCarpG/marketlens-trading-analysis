@@ -100,7 +100,7 @@ function anPanel(m) {
             head =
               c.k == 'Z'
                 ? `<div class="row"><b>价格位于区间 ${f(c.lo.p)} – ${f(c.hi.p)}</b><span class="mu sm">下沿 ${lvi(c.lo)}；上沿 ${lvi(c.hi)}</span></div>`
-                : `<div class="row"><b style="color:${dc(c.k == 'S' ? 1 : -1)}">${c.k == 'S' ? '支撑' : '阻力'} ${f(c.lv.p)}</b><span class="mu sm">${lvi(c.lv)} · ${(Math.abs(c.lv.p - nw) / a.a).toFixed(1)} ATR</span></div>`;
+                : `<div class="row"><b style="color:${dc(c.k == 'S' ? 1 : -1)}">${c.k == 'S' ? '支撑' : '阻力'} ${f(c.lv.p)}</b><span class="mu sm">${lvi(c.lv)} · ${dAtr(c.lv.p - nw, a.a)}</span></div>`;
           const key = 'v|' + c.k + '|' + (c.k == 'Z' ? c.lo.p : c.lv.p);
           return `<div class="sc${act ? ' act' : ''}${hlSel === key ? ' on' : ''}" data-key="${key}" data-sc="${m.sc.indexOf(c)}" title="点击在图上标出并定位，再点取消">${head}${c.trigs
             .map(
@@ -127,7 +127,7 @@ ${
     ML = mainLv(m.L, nw, a.a, tf),
     up = edgeLv(m, nw),
     lvr = l =>
-      `<div class="lvr${hlSel === 'l|' + l.p ? ' on' : ''}" data-key="l|${l.p}" data-lv="${l.p}" title="点击在图上标出并定位到最近一次触及，再点取消"><span class="d" style="background:${dc(l.side)}"></span><b style="color:${dc(l.side)}">${f(l.p)}</b><span class="mu sm" title="${l.touch >= 3 ? `被挡回 ${l.touch} 次` : l.from ? `${TFN[tf]}最近 150 根K线的范围里没有，借用更大周期最近的一条` : ''}">${l.side > 0 ? '支撑' : '阻力'} ${l.from ? '来自 ' : ''}${l.tfs.join('·')}${l.touch >= 3 ? ` ×${l.touch}` : ''}</span><span class="mu sm">${(Math.abs(l.p - nw) / a.a).toFixed(1)} ATR</span></div>`,
+      `<div class="lvr${hlSel === 'l|' + l.p ? ' on' : ''}" data-key="l|${l.p}" data-lv="${l.p}" title="点击在图上标出并定位到最近一次触及，再点取消"><span class="d" style="background:${dc(l.side)}"></span><b style="color:${dc(l.side)}">${f(l.p)}</b><span class="mu sm" title="${l.touch >= 3 ? `被挡回 ${l.touch} 次` : l.from ? `${TFN[tf]}最近 150 根K线的范围里没有，借用更大周期最近的一条` : ''}">${l.side > 0 ? '支撑' : '阻力'} ${l.from ? '来自 ' : ''}${l.tfs.join('·')}${l.touch >= 3 ? ` ×${l.touch}` : ''}</span><span class="mu sm">${dAtr(l.p - nw, a.a)}</span></div>`,
     keys =
       [...ML.res, ...up.filter(l => l.side < 0)]
         .sort((u, v) => v.p - u.p)
@@ -254,7 +254,7 @@ ${step(
       ? `${long ? '下方' : '上方'}没有关键${lw}`
       : place.ok == 'ok'
         ? `回到${lw} ${f(lv.price)}`
-        : `离${lw} ${f(lv.price)} 还有 ${lv.atr.toFixed(1)} ATR`,
+        : `离${lw} ${f(lv.price)} 还有 ${dAtr(lv.price - px, a.a)}`,
   !e.want || !lv
     ? ''
     : `${lv.tfs.map(t => TFN[t]).join('、')}的价位${lv.touch >= 2 ? `，之前挡回 ${lv.touch} 次` : ''}${place.ok == 'ok' ? '' : '。等价格回来再看'}`,
@@ -302,6 +302,8 @@ function edgeLv(m, px) {
 }
 /* 按价格找一条价位（列表、底部摘要点中的那条），借来的也算 */
 const lvAt = p => lastM.L.find(l => l.p == p) || edgeLv(lastM, bars[bars.length - 1].close).find(l => l.p == p);
+/* 距离：价格差在前，括号里是几个 ATR */
+const dAtr = (d, atr) => `${Math.abs(d).toFixed(cur.p)}（${(Math.abs(d) / atr).toFixed(1)} ATR）`;
 function posCard(m) {
   const px = bars[bars.length - 1].close,
     F = describeState({ name: cur.name, tf, C, m, px, dp: cur.p }).facts,
@@ -340,7 +342,7 @@ function posCard(m) {
           ],
     end = (l, side) =>
       l
-        ? `<button class="pe ${side > 0 ? 'lo' : 'hi'}${hlSel === 'l|' + l.price ? ' on' : ''}" data-key="l|${l.price}" data-lv="${l.price}" title="${side > 0 ? '下方最近的支撑' : '上方最近的阻力'}（${l.tfs.join('·')}${l.touch >= 2 ? `，挡回 ${l.touch} 次` : ''}${l.from ? `，借自更大周期：${TFN[tf]}最近 150 根K线的范围里没有` : ''}）。点一下在图上标出来"><small>${side > 0 ? '支撑' : '阻力'}</small><b style="color:${dc(side)}">${f(l.price)}</b><small>${l.atr <= 0.15 ? `就在附近 · ${pct(l)}` : `${side > 0 ? '下方' : '上方'} ${l.atr.toFixed(1)} ATR · ${pct(l)}`}${l.from ? ` · 来自 ${l.tfs.join('·')}` : ''}</small></button>`
+        ? `<button class="pe ${side > 0 ? 'lo' : 'hi'}${hlSel === 'l|' + l.price ? ' on' : ''}" data-key="l|${l.price}" data-lv="${l.price}" title="${side > 0 ? '下方最近的支撑' : '上方最近的阻力'}（${l.tfs.join('·')}${l.touch >= 2 ? `，挡回 ${l.touch} 次` : ''}${l.from ? `，借自更大周期：${TFN[tf]}最近 150 根K线的范围里没有` : ''}）。离现价 ${pct(l)}。点一下在图上标出来"><small>${side > 0 ? '支撑' : '阻力'}</small><b style="color:${dc(side)}">${f(l.price)}</b><small>${l.atr <= 0.15 ? `就在附近 · 差 ${f(Math.abs(l.price - px))}` : `${side > 0 ? '下方' : '上方'} ${dAtr(l.price - px, F.atr)}`}${l.from ? ` · 来自 ${l.tfs.join('·')}` : ''}</small></button>`
         : `<span class="pe ${side > 0 ? 'lo' : 'hi'} none"><small>${side > 0 ? '支撑' : '阻力'}</small><b class="mu">—</b><small>${side > 0 ? '下方' : '上方'}没有算出来</small></span>`;
   return `<section class="pos">
 <div class="hrow phd"><span class="lbl">位置</span><span class="mu sm" title="ATR：${TFN[tf]}一根K线平常的波动，下面的距离都拿它当尺子。${vs ? '后半句是它和' + vs[1] + '的 ATR 比，只说波动大小，不说方向' : ''}"><span>${TFN[tf]} · ATR ${f(F.atr)}</span>${vs ? `<span>${vs[0]}</span>` : ''}</span></div>
@@ -357,7 +359,7 @@ function posMine(px, atr) {
   if (!hasTr() || !TR || TR.sym !== cur.sym || !TR.open.length) return '';
   const p = [...TR.open].sort((a, b) => b.openTs - a.openTs)[0],
     n = TR.open.length,
-    d = (v, w) => (v > 0 ? `离${w} ${(Math.abs(v - px) / atr).toFixed(1)} ATR` : `没设${w}`);
+    d = (v, w) => (v > 0 ? `离${w} ${dAtr(v - px, atr)}` : `没设${w}`);
   return `<div class="prow pev pmy" data-go="tr" title="点一下看交易页"><span class="pk">我的持仓</span><span class="pv"><b><span style="color:var(${p.isBuy ? '--tb' : '--ts'})">${p.isBuy ? '多' : '空'}</span> @${p.openRate.toFixed(cur.p)}${n > 1 ? ` 等 ${n} 笔` : ''}</b><small>${d(p.sl, '止损')} · ${d(p.tp, '止盈')}</small></span></div>`;
 }
 /* 波动状态（分析页“关键数值”里，ATR 那一行下面）：当前周期的 ATR(14) 在过去一年里排在什么位置，一句事实 + 一条刻度 + 收起来的“怎么比的”。
@@ -417,13 +419,7 @@ ${more('怎么算的', `波幅 = 一个时段里最高价减最低价，对已�
 }
 /* 预警页（2026-11-27 重排，常看的在上、设置在下）：总开关 → 我画的线 → 预警记录 → 提醒哪几类（默认收着，里面有通知权限状态）→ Cirra 播报 */
 function alPanel() {
-  const np = !('Notification' in window)
-      ? '浏览器不支持系统通知，只在页面内弹出'
-      : Notification.permission === 'granted'
-        ? '系统通知：已允许'
-        : Notification.permission === 'denied'
-          ? '系统通知：已被浏览器拒绝（可在网站设置里改回允许），只在页面内弹出'
-          : '系统通知：开启预警时会请求权限',
+  const how = alHow(),
     opt = (k, t, s) =>
       `<label class="opt"><span class="ot">${t}<small>${s}</small></span><input type="checkbox" class="sw" data-al="${k}"${AL[k] ? ' checked' : ''}></label>`,
     /* 我画的线：输入价格或在图上点一下加一条，每条写出离现价几个 ATR，✕ 删掉 */
@@ -444,7 +440,7 @@ ${
         `<div class="mlr"><i class="d"></i><b>${l.p.toFixed(cur.p)}</b><span class="mu sm">${
           nw == null
             ? ''
-            : `现价${l.p > nw ? '上方' : l.p < nw ? '下方' : '就在这'}${atr ? ` · ${(Math.abs(l.p - nw) / atr).toFixed(1)} ATR` : ''}`
+            : `现价${l.p > nw ? '上方' : l.p < nw ? '下方' : '就在这'}${atr ? ` · ${dAtr(l.p - nw, atr)}` : ''}`
         }</span><button class="mlx" data-mlx="${l.id}" title="删掉这条线">✕</button></div>`
     )
     .join('') || `<div class="empty">${cur.sym} 还没有自己画的线</div>`
@@ -496,11 +492,13 @@ ${more('什么时候响', '按品种记在这个浏览器里，换周期也在�
       'alo',
       `提醒哪几类 <span class="mu">开着 ${kinds.filter(k => AL[k]).length} / ${kinds.length}</span>`,
       `<div class="opts">${opt('en', '入场条件凑齐', `条件单的三项（趋势、位置、K线信号）都满足时。日线、4 小时、1 小时一起看，同一次触发只提醒一次`)}${opt('lv', '到达关键价位', '价格进入关键价位 ±0.15 ATR')}${opt('ml', '我画的线', '价格进入我画的线 ±0.15 ATR。交给 Cirra 时算在“关键价位”那一项里')}${opt('sc', '情景触发 / 失效', '价格行为情景状态变化')}${opt('sl', '接近我的止损 / 止盈', '距离 0.5 ATR 以内（eToro 持仓）')}${opt('ck', '开仓体检', '新开一笔时对照我的守则，说哪几条没守（eToro 持仓，每分钟看一次；守则在交易页定）')}${opt('ev', '重要经济事件', `${ccyOf().join(' / ')} 高影响事件公布前 30 / 5 分钟；BLS 公布新的非农、CPI 时（需本地代理）`)}</div>
-<div class="note2">只监控当前品种；价位、情景、止损止盈只看当前周期。需保持页面打开（放在后台标签页、最小化都行）；开启后自动连接实时行情。${np}。</div>`,
+<div class="note2">只监控当前品种；价位、情景、止损止盈只看当前周期。需保持页面打开（放在后台标签页、最小化都行）；开启后自动连接实时行情。</div>`,
       '',
       0
     );
-  return `<div class="alh"><div><b>价格预警</b><div class="mu sm">${AL.on ? `<span class="lvd"></span>监控中 · ${cur.sym} · ${tf}` : '未开启'}</div></div>
+  return `<div class="alh"><div><b>价格预警</b><div class="mu sm">${AL.on ? `<span class="lvd"></span>监控中 · ${cur.sym} · ${tf}` : '未开启'}</div>
+<div class="sm alhow${how.warn ? ' warn' : ' mu'}">怎么提醒：${how.text}</div>${alTry ? `<div class="mu sm">${alTry}</div>` : ''}</div>
+<button class="chip" id="altry" title="现在就弹一条，看看提醒长什么样、收不收得到">试一次</button>
 <button class="swb${AL.on ? ' on' : ''}" data-al-on role="switch" aria-checked="${!!AL.on}" title="${AL.on ? '关闭预警' : '开启预警'}"></button></div>
 ${mls}
 ${blk('all', `预警记录 <span class="n">${alLog.length}</span>`, alb, alLog.length ? `<button class="chip" id="alclr" title="清空全部预警记录">${Date.now() - alClr < 4000 ? '再点一次清空' : '清空'}</button>` : '')}
@@ -602,6 +600,7 @@ function initPanel() {
       return alRedraw();
     }
     if (q('[data-ci-on]')) return setCiOn(!CI.on);
+    if (q('#altry')) return alTest();
     if (q('#cit')) return ciTest();
     if (q('#trr')) return loadTrades();
     if ((x = q('[data-trccy]'))) return x.disabled || setTrCcy(x.dataset.trccy);

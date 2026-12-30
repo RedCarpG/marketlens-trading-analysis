@@ -46,6 +46,7 @@ async function saveRules(rules) {
   } catch (e) {
     JN.err = '守则没存上：' + e.message;
   }
+  toast(JN.err || '守则已保存', 'ml');
   if (bars.length) refresh();
 }
 async function saveNote(t, note) {
@@ -65,6 +66,7 @@ async function saveNote(t, note) {
   } catch (e) {
     JN.err = '日记没存上：' + e.message;
   }
+  toast(JN.err || (has ? '日记已保存，在“交易”页点铅笔可以再看' : '日记已删掉'), 'ml');
   if (bars.length) refresh();
 }
 
@@ -171,7 +173,7 @@ function entDetail(t) {
     ats = ks.map(f => saved[f] && saved[f].at).filter(Boolean),
     note = !ats.length
       ? TR && TR.demo
-        ? '模拟交易，不存。'
+        ? '模拟交易的条件单每次重算，不存；下面写的日记照常保存。'
         : '按现在图上的价格算的，还没存下。'
       : `${fmt('1h', Math.min(...ats))} 记下${Math.min(...ats) - t.openTs > 864e5 ? '（事后按开仓前的K线补算）' : ''}，以后规则改了也不变。`;
   return ks.map(row).join('') + `<div class="mu sm">${note}</div>`;

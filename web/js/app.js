@@ -161,6 +161,19 @@ async function load() {
       const v = rs[i].value;
       if (rs[i].status == 'fulfilled' && v && v.length) ALL[k] = v;
     });
+    /* 没配 eToro 密钥、也没自己选过数据源：先用 Yahoo（不记成用户的选择，配好密钥后自动换回来） */
+    if (!Object.keys(ALL).length && cur.src == 'etoro' && cur.srcs.yahoo && !LS.get('src.' + cur.sym)) {
+      const it = cur;
+      if (!SRCOK) await loadSources();
+      if (cur != it || cur.src != 'etoro') return;
+      if (SRCOK && !SRCOK.etoro.ok) {
+        cur.src = 'yahoo';
+        toast('还没有配置 eToro 密钥，先用 Yahoo 的行情，期货报价约晚 10 分钟。可以在设置里换数据源', 'ml');
+        wl();
+        srcUI();
+        return load();
+      }
+    }
   }
   /* 数据服务没有当前周期（如本地历史只有日/周/月线）：换到日线，没有日线就换到第一个有的周期 */
   if (!ALL[tf] && Object.keys(ALL).length) setTfBtn(ALL['1d'] ? '1d' : TFS.find(k => ALL[k]));
@@ -224,6 +237,10 @@ function show() {
   document
     .querySelectorAll('#tfs button')
     .forEach(b => b.classList.toggle('na', cur.src != 'csv' && !ALL[b.dataset.f]));
+  /* 选中的是一笔交易时，换周期后接着选中它 */
+  const keep = hlSel && /^[co]\|/.test(hlSel) ? hlSel : null,
+    at = tf;
+  if (keep) setTimeout(() => tf == at && hlKeep(keep), 60);
   clearHl();
   hideHover();
   volAvail(hasVol(bars));
@@ -269,8 +286,9 @@ function hdr() {
   st.querySelector('.src').textContent = ['demo', 'csv', 'history'].includes(cur.src) ? '' : SRCN[cur.src] || '';
   px.textContent = f(b.close);
   /* 涨跌额包一层 <i>：窄屏顶栏第一行放不下时只留涨跌幅（CSS 里藏掉） */
-  const ct = p ? `<i>${sg}${f(chg)}  </i>${sg}${((chg / p.close) * 100).toFixed(2)}%` : '';
+  const ct = p ? `<small>${tf == '1d' ? '当日' : '本根'}</small> <i>${sg}${f(chg)}  </i>${sg}${((chg / p.close) * 100).toFixed(2)}%` : '';
   if (c.innerHTML !== ct) c.innerHTML = ct;
+  c.title = `${TFN[tf]}最新这根K线，比上一根收盘涨跌多少${tf == '1d' ? '' : '，不是今日涨跌'}`;
   c.style.color = chg > 0 ? 'var(--up)' : chg < 0 ? 'var(--dn)' : 'var(--mu)';
   if (lastPx != null && b.close !== lastPx) {
     px.classList.remove('fu', 'fd');
@@ -321,7 +339,7 @@ function mktPill() {
     else if (now - liveQ < lag)
       [k, txt, tip] = [
         'on',
-        cur.src == 'yahoo' ? '延迟行情 · 交易中' : '实时 · 交易中',
+        cur.src == 'yahoo' ? '约晚 10 分钟 · 交易中' : '实时 · 交易中',
         '最后报价 ' +
           new Date(liveQ).toLocaleTimeString('zh-CN', { hour12: false }) +
           (cur.src == 'yahoo' ? '（Yahoo 期货报价约延迟 10 分钟）' : ''),

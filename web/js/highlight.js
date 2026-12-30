@@ -9,7 +9,19 @@ let hlSel = null,
   hlLoc = null,
   hlFx = [],
   fxAnim = 0;
+/* 正在看一笔已平仓的单子：今天的持仓、止损止盈和价位变淡，免得当成那一笔的（marks.js 的 drawMarks） */
+const hlPast = () => !!hlSel && hlSel.startsWith('c|');
+/* 选中或取消已平仓的单子后重画标注。等到下一帧，换周期时分析已经是新周期的 */
+const reMark = () => requestAnimationFrame(() => lastM && bars.length && drawMarks(lastM));
+/* 换周期后接着选中同一笔交易；新周期的K线没有那么早就说一声 */
+function hlKeep(key) {
+  const t = TR && TR.sym === cur.sym && (key[0] == 'o' ? TR.open : TR.closed).find(q => key.slice(2) == String(q.id));
+  if (!t || hlSel) return;
+  if (!snapTs(t.openTs)) return toast(`${TFN[tf]}K线没有那么早，看不到刚才选中的那笔`, 'ml');
+  hlTrade(t, key);
+}
 function clearHl() {
+  if (hlPast()) reMark();
   chart.removeOverlay({ groupId: 'hlx' });
   hlFx = [];
   fxAnim++;
@@ -98,6 +110,7 @@ function hlTrade(t, key, fromChart) {
   clearHl();
   hlSel = key;
   hlTxt = `${t.isBuy ? '▲ 买' : '▼ 卖'} @${t.openRate.toFixed(cur.p)} · ${fmt('1h', t.openTs)}${key[0] == 'o' ? ' · 持仓中' : ''}`;
+  if (hlPast()) reMark();
   const A = cssv('--ac');
   /* 这一笔所在的那类标注（持仓 / 已平仓）关着时，临时画出这一笔（随高亮一起清除） */
   if (!(key[0] == 'o' ? MK.tr : MK.trc)) {

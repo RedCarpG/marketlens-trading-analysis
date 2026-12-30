@@ -1670,6 +1670,17 @@ details[open]::details-content {
   border: 1px solid var(--bd);
   border-radius: var(--r);
 }
+/* 总开关下面“怎么提醒”那一行 */
+.alh > div {
+  flex: 1;
+  min-width: 0;
+}
+.alh > button {
+  flex: none;
+}
+.alhow.warn {
+  color: var(--warn);
+}
 /* Cirra 播报（cirra.js）：标题行多一个“试一下”；总开关关着时四个勾选变淡 */
 .alh.ci {
   margin-top: 14px;
@@ -3410,6 +3421,11 @@ body:not(.wcol) .sym::after {
 }
 #st .chg i {
   font-style: normal;
+}
+#st .chg small {
+  color: var(--mu);
+  font-size: var(--f1);
+  font-weight: 400;
 }
 /* 品牌名只在很宽的窗口里写出来，平时只留图标（页面标题上有名字） */
 @media (max-width: 1600px) {
