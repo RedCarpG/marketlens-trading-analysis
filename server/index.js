@@ -3,6 +3,7 @@
    etoro   eToro 行情（需密钥，实时报价；K线存到本地，历史随使用增长）
    yahoo   Yahoo Finance（无需密钥，非官方接口；期货约延迟 10 分钟，实时按 15 秒轮询最新价）
    history tools/import-history.js 导入的长周期历史（var/history/<名称>/，只有 1d/1w/1M，不更新）
+   GET /ping                                            → { app, version, api, busy, core }，给别的程序认它用
    GET /api/sources                                     → 各数据服务是否可用、已导入的历史数据集
    GET /api/candles?src=&symbol=&interval=&count=       → 标准化K线数组（旧到新）
    WS  /api/stream?src=&symbol=&interval=               → 推送标准化单根K线（附报价时间 qt）
@@ -19,41 +20,18 @@
    密钥只从项目根目录 .env 读取，不发给前端、不写日志。 */
 const http = require('http'), fs = require('fs'), path = require('path');
 const { WebSocketServer } = require('ws');
-const { TFS, createClient, createTrader, advance, pickPrice, Upstream } = require('./etoro');
-const { createStore } = require('./store');
-const { createYahoo } = require('./yahoo');
-const { createEvents, parseFeeds, TOPIC, LANGS } = require('./events');
+const { ROOT, E, HOST, PORT, KEYS, TKEYS, PRICE, createParts, createUpstream, makePosWatch, makeEntryWatch } = require('./setup');
+const { TFS, advance, pickPrice } = require('./etoro');
+const { TOPIC, LANGS } = require('./events');
 const crypto = require('crypto');
 const { createCirra, KIND } = require('./cirra');
 const { createWatch, parseWatch } = require('./watch');
 const { createAiLog, parseBias, cleanMeta } = require('./ailog');
-const { createJournal } = require('./journal');
-const { createPosWatch, parsePos } = require('./poswatch');
-const { createEntryWatch } = require('./entrywatch');
 const { createCftc, CODE: CFTC_CODE } = require('./cftc');
 
-const ROOT = path.resolve(__dirname, '..');
-function loadEnv(f) {
-  if (!fs.existsSync(f)) return;
-  for (const ln of fs.readFileSync(f, 'utf8').replace(/^﻿/, '').split(/\r?\n/)) {
-    const m = ln.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
-    if (!m) continue;
-    let v = m[2];
-    if (/^(['"]).*\1$/.test(v)) v = v.slice(1, -1);
-    if (!(m[1] in process.env)) process.env[m[1]] = v;
-  }
-}
-loadEnv(path.join(ROOT, '.env'));
-
-const E = process.env, HOST = E.HOST || '127.0.0.1', PORT = +E.PORT || 8787;
-const KEYS = !!(E.ETORO_API_KEY && E.ETORO_USER_KEY), PRICE = (E.ETORO_PRICE || 'bid').toLowerCase();
-/* ETORO_SYMBOL_MAP=GOLD=18,XAUUSD=18：跳过搜索，直接指定 instrumentId */
-const symbolMap = Object.fromEntries((E.ETORO_SYMBOL_MAP || '').split(',').map(s => s.split('=').map(x => x.trim())).filter(([k, v]) => k && /^\d+$/.test(v)).map(([k, v]) => [k, +v]));
-/* 本地K线存储放在 var/candles（不入 Git）；ETORO_STORE_DIR 可改位置 */
-const store = createStore(E.ETORO_STORE_DIR || path.join(ROOT, 'var', 'candles'));
-const client = createClient({ apiKey: E.ETORO_API_KEY, userKey: E.ETORO_USER_KEY, baseUrl: E.ETORO_BASE_URL || 'https://public-api.etoro.com', symbolMap, store });
-const upstream = new Upstream(E.ETORO_WS_URL || 'wss://ws.etoro.com/ws', { apiKey: E.ETORO_API_KEY, userKey: E.ETORO_USER_KEY });
-const yahoo = createYahoo();
+const APP_VERSION = require('../package.json').version, CORE_VERSION = require('../core/package.json').version;
+/* 密钥、各样东西存在哪、两个看守怎么搭，都在 setup.js（单次命令 ask.js 也用它） */
+const parts = createParts(), { store, client, trader, yahoo, events, journal } = parts, upstream = createUpstream();
 /* 导入的长周期历史：每次请求重新读文件（导入工具可能在代理运行时更新数据） */
 const HIST = path.join(ROOT, 'var', 'history');
 function readHist(name, tf) {
@@ -108,11 +86,6 @@ async function fxRates(ccy) {
   return p;
 }
 
-/* 交易记录用单独的只读密钥，与行情密钥分开 */
-const TKEYS = !!(E.ETORO_TRADE_API_KEY && E.ETORO_TRADE_USER_KEY);
-const trader = createTrader({ apiKey: E.ETORO_TRADE_API_KEY, userKey: E.ETORO_TRADE_USER_KEY, baseUrl: E.ETORO_BASE_URL || 'https://public-api.etoro.com' });
-/* 经济日历与新闻：公开来源，不需要密钥；拉到的日历存在 var/events（EVENTS_DIR 可改位置） */
-const events = createEvents({ dir: E.EVENTS_DIR || path.join(ROOT, 'var', 'events'), ua: E.EVENTS_UA || undefined, blsKey: E.BLS_API_KEY || '', feeds: parseFeeds(E.NEWS_FEEDS) });
 /* CFTC 每周持仓报告：公开数据，不需要密钥；取来的存在 var/cftc（CFTC_DIR 可改位置），见 cftc.js */
 const cftc = createCftc({ dir: E.CFTC_DIR || path.join(ROOT, 'var', 'cftc') });
 /* 桌宠 Cirra：读她写的 endpoint 文件，把预警转给她的 /notify */
@@ -152,7 +125,7 @@ function json(res, code, body) {
 /* AI 分析（docs/AI.md）：页面把提问 + 分析包交过来，转给 Cirra 的 /ask（用她聊天的那个模型、你的登录）。
    每天最多 AI_DAILY 次（默认 20，按本机日期；没真正问到模型的不算），同一份提问 15 分钟内直接回上次的结果 */
 const AI_DAILY = Math.max(1, parseInt(E.AI_DAILY, 10) || 20), aiCache = new Map();
-let aiDay = '', aiUsed = 0;
+let aiDay = '', aiUsed = 0, aiBusy = 0;
 /* 留痕：成功的分析记到 var/ai/log.jsonl（AI_LOG_DIR 可改位置），页面按之后的K线打分 */
 const aiLog = createAiLog(E.AI_LOG_DIR || path.join(ROOT, 'var', 'ai'));
 async function aiAnalyze(prompt, meta) {
@@ -162,7 +135,8 @@ async function aiAnalyze(prompt, meta) {
   if (aiDay !== today) { aiDay = today; aiUsed = 0; }
   if (aiUsed >= AI_DAILY) return { ok: false, reason: `今天已经分析了 ${AI_DAILY} 次（.env 的 AI_DAILY 可改）` };
   aiUsed++;
-  const r = await cirra.ask(prompt);
+  aiBusy++;
+  const r = await cirra.ask(prompt).finally(() => aiBusy--);
   /* 没问到模型的（她没开、模块关着、上一份没完、版本太老）不占次数 */
   if (!r.ok && (r.status == null || [400, 401, 403, 404, 429].includes(r.status))) aiUsed--;
   if (r.ok) {
@@ -175,28 +149,8 @@ async function aiAnalyze(prompt, meta) {
   } else console.warn(`[ai] ${r.reason}`);
   return { ...r, at: Date.now(), cached: false };
 }
-/* 交易日记与我的守则：只存在本机 var/journal.json（JOURNAL_FILE 可改位置），见 journal.js */
-const journal = createJournal(E.JOURNAL_FILE || path.join(ROOT, 'var', 'journal.json'));
-/* 持仓看守：页面关着时也看我的止损 / 止盈、新开仓时对照守则，交给 Cirra（见 poswatch.js）。
-   说不说是它自己的两个开关，在页面预警页勾（POST /api/cirra/prefs），默认都不说；CIRRA_POS=off 整个不看 */
-const posw = createPosWatch({
-  list: parsePos(E.CIRRA_POS, { keys: KEYS, tkeys: TKEYS }),
-  positions: () => trader.open(),
-  closed: () => trader.closed(364),
-  resolve: s => client.resolve(s),
-  candles: (s, tf, n) => client.candles(s, tf, n),
-  calendar: () => events.calendar(),
-  rules: () => journal.get().rules,
-  cirra,
-  file: E.CIRRA_POS_FILE || path.join(ROOT, 'var', 'poswatch.json'),
-});
-/* 入场条件看守：页面关着时也看条件单的三项凑齐没有，交给 Cirra（见 entrywatch.js）。开关同样在预警页“页面关着也说”里，默认不说 */
-const entw = createEntryWatch({
-  list: parseWatch('gold', { keys: KEYS, tfs: TFS }),
-  candles: (src, s, tf, n) => SRCS[src].candles(s, tf, n),
-  cirra,
-  file: E.CIRRA_ENTRY_FILE || path.join(ROOT, 'var', 'entrywatch.json'),
-});
+/* 持仓看守、入场条件看守：页面关着时也看，交给 Cirra。说不说在页面预警页勾，默认都不说 */
+const posw = makePosWatch(parts, cirra), entw = makeEntryWatch(parts, cirra);
 /* 收 POST 的地址和请求体上限 */
 const POSTS = { '/api/cirra/notify': 4096, '/api/cirra/prefs': 256, '/api/ai/analyze': 65536, '/api/journal': 16384 };
 /* 读请求体：超过 max 字节返回 null（多出来的读掉丢弃，好正常回 413） */
@@ -230,7 +184,9 @@ const server = http.createServer(async (req, res) => {
   /* 旧地址（拆分前的单文件页面）跳到首页 */
   if (u.pathname === '/market-analyzer.html') { res.writeHead(302, { location: '/' }); return res.end(); }
   if (!u.pathname.startsWith('/api/') && serveWeb(u, res)) return;
-  if (u.pathname.startsWith('/api/') && (!HOSTS.has(req.headers.host) || (req.headers.origin && !ORIGINS.has(req.headers.origin)))) return json(res, 403, { error: 'forbidden' });
+  if ((u.pathname.startsWith('/api/') || u.pathname === '/ping') && (!HOSTS.has(req.headers.host) || (req.headers.origin && !ORIGINS.has(req.headers.origin)))) return json(res, 403, { error: 'forbidden' });
+  /* 给别的程序认：是不是它、什么版本。api 是对外接口的版本（改了意思或删了才加一）；busy：现在关掉会丢东西（正等着 AI 分析的回答） */
+  if (u.pathname === '/ping') return json(res, 200, { app: 'marketlens', version: APP_VERSION, api: 1, busy: aiBusy > 0, core: CORE_VERSION });
   if (u.pathname === '/api/health') return json(res, 200, { ok: true, keys: KEYS, trade: TKEYS, price: PRICE, events: true });
   /* 桌宠 Cirra 与 AI 分析。POST 必须带本机页面的 Origin、Content-Type 为 JSON（外站网页发不了：不回 CORS 头，预检过不去）、请求体不超过 POSTS 的上限；
      预警的 kind 只认预设的几种，表情按 kind 定，不收页面传来的表情。她没开时也回 200（ok: false），页面只显示状态。

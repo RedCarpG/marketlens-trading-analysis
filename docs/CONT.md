@@ -16,6 +16,8 @@
 - “移动止损是不是比固定目标好”：标准和工具写好了（BACKTEST 第 22 节、tools/exit-study.js），要在用户电脑上取行情，还没有结果。
 - 分支 `claude/turning-points`（黄金大事记、新闻标题存档，6 个提交）没合 main，等用户定要不要。交接说明在分支 `ccr-c63a41b3-huezzf` 的 docs/CONT.md。
 
+- 12-30：软件没开也能查价、收提醒（`server/ask.js`、`/ping`，marketlens-core 0.5.0，SPEC 3.3.27）。只用假的 eToro 测过，真实密钥要在用户电脑上验。
+
 以下是 2026-11-27 时的概况；状态：规格v0.4；当时的阶段：eToro GOLD 数据源、交易记录、复盘、经济日历与新闻、Cirra 播报与常驻预警均已接入；之后的方向和顺序见 docs/ROADMAP.md。密钥配置、真实联调记录、个人交易记录与复盘结果只保存在本地 docs/private/LOCAL_NOTES.md（不入 Git）。
 
 目标：个人行情观察与分析工具，以黄金期货GC为主，KLineChart图表，规则评分与参考计划，后续加预警与回测；只读行情，不下单。分析方法为自上而下多周期：1M/1w定背景→1d结构→4h区域→1h/15m触发（SPEC 3.5节）；页面已实现1w/1M、analyzeMTF与周期状态矩阵初版（仅模拟数据验证，权重未回测）。

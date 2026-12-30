@@ -193,6 +193,49 @@ export function alText(
   o: { sym: string; name: string; T: Tf; px: number; dp?: number }
 ): { text: string; say: string; kind: string; ck: 'lv' | 'sc' | 'scx' };
 
+/* ===== 入场条件（0.5.0 起）：入场前的检查清单，不是信号。回测里三项凑齐后入场不比随便入场好（docs/BACKTEST.md 第 20 节），别说成好时机 ===== */
+
+/** 触发K线：dir 方向，ts 开始时间，ago 是几根之前（0 = 刚收盘），shape 形态的叫法。 */
+export interface EntryTrig {
+  dir: 1 | -1;
+  ts: number;
+  ago: number;
+  shape: string;
+  [k: string]: unknown;
+}
+export interface EntryCheck {
+  tf: Tf;
+  /** 大周期定的方向；0 是没有方向或互相矛盾。 */
+  want: Bias;
+  /** 三项各满足没有：ok 满足、wait 还差一点、no 没有。place.lv 是最近的（或触发的）关键价位，candle.trig 是触发K线。 */
+  steps: {
+    trend: { ok: 'ok' | 'no'; want: Bias; conflict: boolean; chain: Mtf['chain'] };
+    place: { ok: 'ok' | 'wait' | 'no'; lv: { price: number; tfs: Tf[]; touch: number; atr: number } | null };
+    candle: { ok: 'ok' | 'wait' | 'no'; trig: EntryTrig | null };
+  };
+  /** 满足了几项，0 到 3。 */
+  n: number;
+  /** 规则算的参考价；没有触发K线时为 null。 */
+  plan: { entry: number; stop: number; tgt: number; rr: number; ts: number } | null;
+}
+/** 说过的触发，按周期存，原样存起来、下次再传进来。第一次给 {}。 */
+export type EntrySeen = Partial<Record<Tf, string[]>>;
+export interface EntryHit {
+  T: Tf;
+  e: EntryCheck;
+}
+/** 一个周期的条件单。直接给 analyzeCandles 的结果；K线不足（m 为 null）时返回 null。 */
+export function entryCheck(o: { tf: Tf; m: Mtf | null; px: number | null }): EntryCheck | null;
+/**
+ * 哪些周期刚凑齐（原地更新 seen）。某个周期第一次见到时只记下、不提醒；同一根触发K线只提醒一次。
+ * 没说出去的，把 entryKey(hit.e.steps.candle.trig) 从 seen[hit.T] 里去掉，下次会再给。
+ */
+export function entryAlerts(es: Partial<Record<Tf, EntryCheck | null>>, seen: EntrySeen): EntryHit[];
+/** 一次触发的记号（方向和K线时间）。 */
+export function entryKey(trig: Pick<EntryTrig, 'dir' | 'ts'>): string;
+/** 一条的文字：text 给人看（带参考价），say 给语音念（短）。都写明只是条件凑齐。 */
+export function entryText(hit: EntryHit, o: { sym: string; name: string; dp?: number }): { text: string; say: string; kind: 'en'; ck: 'en' };
+
 /* ===== 情境（0.3.0 起）：都只列数，不说谁带动谁，也不由此推以后 ===== */
 
 /** 相关品种里的一样（relRow 的结果）。pct 时变化是比例（0.0031 = +0.31%），bp 时是基点。 */

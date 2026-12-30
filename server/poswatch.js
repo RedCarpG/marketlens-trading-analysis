@@ -37,11 +37,12 @@ function parsePos(text, { keys, tkeys, warn = console.warn }) {
 }
 
 /* positions()：当前持仓（全部品种）；closed()：已平仓（查“同时最多几笔”用）；resolve(代码) → 品种号；candles(代码, 周期, 根数)；
-   calendar()：经济日历（“重要数据公布前后不开仓”用，取不到就那一条判断不了）；rules()：存着的守则 */
-function createPosWatch({ list, positions, closed, resolve, candles, calendar, rules, cirra, file, pollMs = 60e3, get = loadCore(), now = () => Date.now(), warn = console.warn }) {
+   calendar()：经济日历（“重要数据公布前后不开仓”用，取不到就那一条判断不了）；rules()：存着的守则；
+   gapMs：两轮隔了这么久就重新建立基准、不补说 */
+function createPosWatch({ list, positions, closed, resolve, candles, calendar, rules, cirra, file, pollMs = 60e3, gapMs = pollMs * 5, get = loadCore(), now = () => Date.now(), warn = console.warn }) {
   const [TFS, nxt, ctx, slCheck, slText, reviewTrade, normRules, activeRules, checkRules, checkSay] = ['TFS', 'nxt', 'ctx', 'slCheck', 'slText', 'reviewTrade', 'normRules', 'activeRules', 'checkRules', 'checkSay'].map(get);
   const plain = v => JSON.parse(JSON.stringify(v));
-  let state = { prefs: { sl: 0, ck: 0, at: 0 }, seen: {}, arm: {}, at: 0, last: [] },
+  let state = { prefs: { sl: 0, ck: 0, at: 0 }, seen: {}, arm: {}, atr: {}, at: 0, last: [] },
     busy = false,
     timer = null,
     err = null;
@@ -52,6 +53,7 @@ function createPosWatch({ list, positions, closed, resolve, candles, calendar, r
         prefs: { sl: j.prefs && j.prefs.sl ? 1 : 0, ck: j.prefs && j.prefs.ck ? 1 : 0, at: (j.prefs && +j.prefs.at) || 0 },
         seen: j.seen && typeof j.seen == 'object' ? j.seen : {},
         arm: j.arm && typeof j.arm == 'object' ? j.arm : {},
+        atr: j.atr && typeof j.atr == 'object' ? j.atr : {},
         at: +j.at || 0,
         last: Array.isArray(j.last) ? j.last.slice(-10) : [],
       };
@@ -63,16 +65,15 @@ function createPosWatch({ list, positions, closed, resolve, candles, calendar, r
       fs.renameSync(file + '.tmp', file);
     } catch (e) { warn(`[pos] 存状态失败：${e.message}`); }
   };
-  /* 1 小时图的 ATR：只在走到下一根K线时重取 */
-  const atrs = {};
+  /* 1 小时图的 ATR：只在走到下一根K线时重取；休市时没有下一根，隔 10 分钟再看。存在状态文件里，跑一次就退的命令（ask.js）也不用每次重取 */
   async function atrOf(w) {
-    const t = now(), c = atrs[w.symbol];
-    if (c && t < c.until) return c;
+    const t = now(), c = state.atr[w.symbol];
+    if (c && c.x > 0 && t < c.until) return c;
     const bars = await candles(w.symbol, TF, NEED);
     if (!bars.length) throw new Error('没有K线');
     const cx = ctx(TF, bars);
     if (!cx || !cx.ok || !(cx.a.a > 0)) throw new Error(`已收盘K线不足（${bars.length} 根）`);
-    return (atrs[w.symbol] = { x: cx.a.a, px: bars[bars.length - 1].close, until: nxt(TF, bars[bars.length - 1].timestamp) });
+    return (state.atr[w.symbol] = { x: cx.a.a, px: bars[bars.length - 1].close, until: Math.max(nxt(TF, bars[bars.length - 1].timestamp), t + 10 * 60e3) });
   }
   async function say(s) {
     const r = await cirra.send({ text: s.say, emotion: KIND[s.ck], kind: s.ck });
@@ -125,7 +126,7 @@ function createPosWatch({ list, positions, closed, resolve, candles, calendar, r
     busy = true;
     try {
       if (!(await cirra.status()).running) return;
-      const t = now(), fresh = !state.at || t - state.at > pollMs * 5;
+      const t = now(), fresh = !state.at || t - state.at > gapMs;
       let open;
       try {
         open = await positions();
