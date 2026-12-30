@@ -125,15 +125,16 @@ ${
         .join('') || '<div class="empty">附近没有关键价位</div>',
     /* 关键价位：上方阻力从高到低、中间最新价、下方支撑从高到低。一行写得下：挡回次数写成“×N”（和图上的标签一样，悬停有说明） */
     ML = mainLv(m.L, nw, a.a, tf),
+    up = edgeLv(m, nw),
     lvr = l =>
-      `<div class="lvr${hlSel === 'l|' + l.p ? ' on' : ''}" data-key="l|${l.p}" data-lv="${l.p}" title="点击在图上标出并定位到最近一次触及，再点取消"><span class="d" style="background:${dc(l.side)}"></span><b style="color:${dc(l.side)}">${f(l.p)}</b><span class="mu sm" title="${l.touch >= 3 ? `被挡回 ${l.touch} 次` : ''}">${l.side > 0 ? '支撑' : '阻力'} ${l.tfs.join('·')}${l.touch >= 3 ? ` ×${l.touch}` : ''}</span><span class="mu sm">${(Math.abs(l.p - nw) / a.a).toFixed(1)} ATR</span></div>`,
+      `<div class="lvr${hlSel === 'l|' + l.p ? ' on' : ''}" data-key="l|${l.p}" data-lv="${l.p}" title="点击在图上标出并定位到最近一次触及，再点取消"><span class="d" style="background:${dc(l.side)}"></span><b style="color:${dc(l.side)}">${f(l.p)}</b><span class="mu sm" title="${l.touch >= 3 ? `被挡回 ${l.touch} 次` : l.from ? `${TFN[tf]}最近 150 根K线的范围里没有，借用更大周期最近的一条` : ''}">${l.side > 0 ? '支撑' : '阻力'} ${l.from ? '来自 ' : ''}${l.tfs.join('·')}${l.touch >= 3 ? ` ×${l.touch}` : ''}</span><span class="mu sm">${(Math.abs(l.p - nw) / a.a).toFixed(1)} ATR</span></div>`,
     keys =
-      [...ML.res]
+      [...ML.res, ...up.filter(l => l.side < 0)]
         .sort((u, v) => v.p - u.p)
         .map(lvr)
         .join('') +
       `<div class="lvnow" title="现价 ${f(nw)}">现价</div>` +
-      [...ML.sup]
+      [...ML.sup, ...up.filter(l => l.side > 0)]
         .sort((u, v) => v.p - u.p)
         .map(lvr)
         .join(''),
@@ -288,13 +289,32 @@ ${step(
    数用 core/summary.js 的 describeState().facts（和 Cirra 说的那句摘要是同一份事实，不带评分和情景）。没有把那句话整段放上来：
    同样的数写成一句要六十来个字，这里排成一条刻度——两头是下方最近的支撑和上方最近的阻力，圆点是现价，点一头在图上标出那条价位 */
 const HERO_SCORE = 0;
+/* 某一侧没有关键价位时借来的那条（core/levels.js 的 upLv），最多上下各一条 */
+function edgeLv(m, px) {
+  const M = mainLv(m.L, px, m.t.a.a, tf);
+  return [
+    [M.sup, 1],
+    [M.res, -1],
+  ]
+    .filter(([a]) => !a.length)
+    .map(([, s]) => upLv(tf, C, px, s))
+    .filter(Boolean);
+}
+/* 按价格找一条价位（列表、底部摘要点中的那条），借来的也算 */
+const lvAt = p => lastM.L.find(l => l.p == p) || edgeLv(lastM, bars[bars.length - 1].close).find(l => l.p == p);
 function posCard(m) {
   const px = bars[bars.length - 1].close,
     F = describeState({ name: cur.name, tf, C, m, px, dp: cur.p }).facts,
     f = v => v.toFixed(cur.p),
     dc = d => (d > 0 ? 'var(--up)' : d < 0 ? 'var(--dn)' : 'var(--mu)'),
-    lo = F.support,
-    hi = F.resistance,
+    up = edgeLv(m, px),
+    /* 这一侧没有时用借来的那条，写明来自哪个周期 */
+    side = (l, s) => {
+      const u = !l && up.find(q => q.side == s);
+      return u ? { price: u.p, tfs: u.tfs, touch: 0, atr: Math.abs(u.p - px) / F.atr, from: u.from } : l;
+    },
+    lo = side(F.support, 1),
+    hi = side(F.resistance, -1),
     at =
       lo && hi && hi.price > lo.price
         ? Math.min(97, Math.max(3, ((px - lo.price) / (hi.price - lo.price)) * 100))
@@ -320,7 +340,7 @@ function posCard(m) {
           ],
     end = (l, side) =>
       l
-        ? `<button class="pe ${side > 0 ? 'lo' : 'hi'}${hlSel === 'l|' + l.price ? ' on' : ''}" data-key="l|${l.price}" data-lv="${l.price}" title="${side > 0 ? '下方最近的支撑' : '上方最近的阻力'}（${l.tfs.join('·')}${l.touch >= 2 ? `，挡回 ${l.touch} 次` : ''}）。点一下在图上标出来"><small>${side > 0 ? '支撑' : '阻力'}</small><b style="color:${dc(side)}">${f(l.price)}</b><small>${l.atr <= 0.15 ? `就在附近 · ${pct(l)}` : `${side > 0 ? '下方' : '上方'} ${l.atr.toFixed(1)} ATR · ${pct(l)}`}</small></button>`
+        ? `<button class="pe ${side > 0 ? 'lo' : 'hi'}${hlSel === 'l|' + l.price ? ' on' : ''}" data-key="l|${l.price}" data-lv="${l.price}" title="${side > 0 ? '下方最近的支撑' : '上方最近的阻力'}（${l.tfs.join('·')}${l.touch >= 2 ? `，挡回 ${l.touch} 次` : ''}${l.from ? `，借自更大周期：${TFN[tf]}最近 150 根K线的范围里没有` : ''}）。点一下在图上标出来"><small>${side > 0 ? '支撑' : '阻力'}</small><b style="color:${dc(side)}">${f(l.price)}</b><small>${l.atr <= 0.15 ? `就在附近 · ${pct(l)}` : `${side > 0 ? '下方' : '上方'} ${l.atr.toFixed(1)} ATR · ${pct(l)}`}${l.from ? ` · 来自 ${l.tfs.join('·')}` : ''}</small></button>`
         : `<span class="pe ${side > 0 ? 'lo' : 'hi'} none"><small>${side > 0 ? '支撑' : '阻力'}</small><b class="mu">—</b><small>${side > 0 ? '下方' : '上方'}没有算出来</small></span>`;
   return `<section class="pos">
 <div class="hrow phd"><span class="lbl">位置</span><span class="mu sm" title="ATR：${TFN[tf]}一根K线平常的波动，下面的距离都拿它当尺子。${vs ? '后半句是它和' + vs[1] + '的 ATR 比，只说波动大小，不说方向' : ''}"><span>${TFN[tf]} · ATR ${f(F.atr)}</span>${vs ? `<span>${vs[0]}</span>` : ''}</span></div>
@@ -603,7 +623,7 @@ function initPanel() {
     if ((x = q('.sg[data-n]'))) return lastM && hlSig(lastM.t.a.sigs[+x.dataset.n]);
     if ((x = q('.etab[data-etf]'))) return setTf(x.dataset.etf);
     if ((x = q('.lvr[data-lv],.pe[data-lv],.est[data-lv]')))
-      return lastM && hlLevel(lastM.L.find(l => l.p == +x.dataset.lv));
+      return lastM && hlLevel(lvAt(+x.dataset.lv));
     if ((x = q('.sc[data-sc],.est[data-sc]'))) return lastM && hlScene(lastM.sc[+x.dataset.sc]);
     if ((x = q('.sg[data-trc]'))) return hlTrade(TR.closed[+x.dataset.trc], x.dataset.key);
     if ((x = q('.sg[data-tro]'))) return hlTrade(TR.open[+x.dataset.tro], x.dataset.key);
@@ -642,7 +662,7 @@ function initPanel() {
   /* 底部摘要：点支撑 / 阻力在图上标出来；点“我的持仓”“下一个重要事件”展开面板到那一页 */
   $('#sum').addEventListener('click', e => {
     let x;
-    if ((x = e.target.closest('.pe[data-lv]'))) return lastM && hlLevel(lastM.L.find(l => l.p == +x.dataset.lv));
+    if ((x = e.target.closest('.pe[data-lv]'))) return lastM && hlLevel(lvAt(+x.dataset.lv));
     if ((x = e.target.closest('[data-go]'))) {
       setPcol(0);
       setTab(x.dataset.go);
