@@ -808,8 +808,8 @@ function drawMarks(m) {
        mainLv 挑出来的其余几条归“其余的价位”，默认不画 */
     const nearL = [M.sup, M.res].map(a => [...a].sort((u, v) => Math.abs(u.p - now) - Math.abs(v.p - now))[0]);
     M.sup
-      .concat(M.res)
-      .filter(l => (nearL.includes(l) ? MK.sr : MK.far))
+      .concat(M.res, edgeLv(m, now))
+      .filter(l => (nearL.includes(l) || l.from ? MK.sr : MK.far))
       .forEach(l =>
         pm.push({
           p: l.p,

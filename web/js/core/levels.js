@@ -124,3 +124,19 @@ function mainLv(L, c, x, T) {
   };
   return { sup: pick(1), res: pick(-1) };
 }
+/* 本周期范围内某一侧一条关键价位都没有时（创新高、新低时常见），从大一级的周期起往上找，借离现价最近的一条
+   （更大周期的价位对本周期来说都算关键，和 isKey 一致）：
+   返回的价位带 from（在哪个周期的范围里找到的）；touch 是按那个周期数的，这里不带。都没有返回 null。
+   只给页面显示用：不进 analyzeMTF 的 L，所以情景、条件单、预警、回测都不受影响 */
+function upLv(T, C, c, side) {
+  for (const k of TFS.slice(TFS.indexOf(T) + 1)) {
+    const z = C[k];
+    if (!z || !z.a) continue;
+    const x = z.a.a,
+      l = levels(k, C, c, x, Math.min(z.lo150, c) - x, Math.max(z.hi150, c) + x)
+        .filter(q => q.side == side)
+        .sort((u, v) => Math.abs(u.p - c) - Math.abs(v.p - c))[0];
+    if (l) return { ...l, touch: 0, from: k };
+  }
+  return null;
+}

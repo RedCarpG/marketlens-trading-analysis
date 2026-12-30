@@ -67,6 +67,23 @@ test('levels / isKey：0.5 ATR 内的摆动点合并，代表价取周期更大�
   assert.equal(isKey(L[0], '1h'), true);
 });
 
+test('upLv：借用更大周期里最近的一条；大一级没有就再往上找；都没有返回 null', () => {
+  const upLv = loadCore()('upLv');
+  const z = (hi, lo, hi150, lo150) => ({ a: { a: 4 }, pv: { hi, lo }, hi150, lo150, rb: [] });
+  const C = { '1h': z([], [], 105, 90), '4h': z([112, 120], [], 121, 80), '1d': z([112.5, 130], [70], 135, 60) };
+  /* 现价 105：4 小时的 112 和日线的 112.5 合并成一条，代表价取日线的；不取更远的 120、130 */
+  const r = upLv('1h', C, 105, -1);
+  assert.deepEqual([r.p, plain(r.tfs), r.from, r.side], [112.5, ['1d', '4h'], '4h', -1]);
+  /* 4 小时范围里没有，再往上到日线 */
+  const q = upLv('1h', { ...C, '4h': z([], [], 106, 90) }, 105, -1);
+  assert.deepEqual([q.p, q.from], [112.5, '1d']);
+  /* 下方同理 */
+  assert.deepEqual([upLv('1h', C, 105, 1).p, upLv('1h', C, 105, 1).side], [70, 1]);
+  /* 历史新高：哪个周期上方都没有；最大的周期没有可借的 */
+  assert.equal(upLv('1h', C, 200, -1), null);
+  assert.equal(upLv('1M', C, 105, -1), null);
+});
+
 test('scenarios：支撑处出现长下影 → 支撑反弹做多，止损 < 入场 < 目标', () => {
   const scenarios = loadCore()('scenarios');
   const rb = [];
