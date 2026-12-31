@@ -28,17 +28,16 @@ const viaProxy = (src, count, live = 1, tfs = TFS) => ({
     return r.json();
   },
   subscribe: live
-    ? (it, tf, cb) => {
-        const w = new WebSocket(
+    ? (it, tf, cb, bars, onState) =>
+        keepWS(
           location.origin.replace('http', 'ws') +
-            `/api/stream?src=${src}&symbol=${encodeURIComponent(ssym(it))}&interval=${tf}`
-        );
-        w.onmessage = e => cb(JSON.parse(e.data));
-        return () => w.close();
-      }
+            `/api/stream?src=${src}&symbol=${encodeURIComponent(ssym(it))}&interval=${tf}`,
+          e => cb(JSON.parse(e.data)),
+          onState
+        )
     : null,
 });
-/* ===== 数据适配层：每个数据源实现 history(item,tf) 与 subscribe(item,tf,cb)，返回 [{timestamp,open,high,low,close,volume}] ===== */
+/* ===== 数据适配层：每个数据源实现 history(item,tf) 与 subscribe(item,tf,cb,bars,onState)（onState：连上 1、断了 0，见 live.js），返回 [{timestamp,open,high,low,close,volume}] ===== */
 const AD = {
   demo: {
     history: async (it, tf) => demoAll(it)[tf].map(x => ({ ...x })),
@@ -74,15 +73,17 @@ const AD = {
       (
         await (await fetch(`https://api.binance.com/api/v3/klines?symbol=${ssym(it)}&interval=${tf}&limit=500`)).json()
       ).map(k => ({ timestamp: k[0], open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] })),
-    subscribe: (it, tf, cb) => {
-      const w = new WebSocket(`wss://stream.binance.com:9443/ws/${ssym(it).toLowerCase()}@kline_${tf}`);
-      w.onmessage = e => {
-        const m = JSON.parse(e.data),
-          k = m.k;
-        cb({ timestamp: k.t, open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v, qt: m.E });
-      };
-      return () => w.close();
-    },
+    subscribe: (it, tf, cb, bars, onState) =>
+      keepWS(
+        `wss://stream.binance.com:9443/ws/${ssym(it).toLowerCase()}@kline_${tf}`,
+        e => {
+          const m = JSON.parse(e.data),
+            k = m.k;
+          cb({ timestamp: k.t, open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v, qt: m.E });
+        },
+        onState,
+        { stall: 60e3 }
+      ),
   },
   /* eToro：密钥放在本地代理里；代理把每次拉到的K线存到本地，历史随使用时间增长，所以最多取 3000 根 */
   etoro: viaProxy('etoro', 3000),

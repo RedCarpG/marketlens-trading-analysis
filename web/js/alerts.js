@@ -51,7 +51,8 @@ function evalAlerts(m) {
   }
   /* 入场条件凑齐：和分析页条件单同一份结果（entryCheck），条件单顶上那排小格的几个周期都看 */
   const done = new Set();
-  if (AL.en)
+  /* 刚断过线、缺的K线还没补上（app.js 的 gap）：看K线的两类先等一等，补上后再看，期间凑齐的那时会说；看价格的照常 */
+  if (AL.en && !gap)
     entryAlerts({ ...entOthers(now), [tf]: entryCheck({ tf, m, px: now }) }, alEn).forEach(h => {
       const s = entryText(h, { sym: cur.sym, name: ciName(), dp: cur.p });
       if (h.T == tf) done.add(entryKey(h.e.steps.candle.trig));
@@ -59,7 +60,7 @@ function evalAlerts(m) {
     });
   /* 关键价位和情景：判定和句子与代理的常驻预警共用（core/alertrules.js） */
   const st = { arm: alArm, sc: alSc };
-  alCheck(m, tf, now, st, { lv: AL.lv, sc: AL.sc, dp: cur.p }).forEach(h => {
+  alCheck(m, tf, now, st, { lv: AL.lv, sc: AL.sc && !gap, dp: cur.p }).forEach(h => {
     if (h.type == 'sc' && done.has(entryKey(h.g))) return; // 同一根K线刚说过条件凑齐，不再弹一条情景触发
     const s = alText(h, { sym: cur.sym, name: ciName(), T: tf, px: now, dp: cur.p });
     alFire(s.text, s.kind, s.say, s.ck, h.type == 'lv' ? { lp: h.l.p, atr: x } : null);
@@ -128,7 +129,8 @@ function alHow() {
   if (!('Notification' in window)) return { warn: 1, text: '只在这个页面里弹窗（浏览器不支持系统通知）' };
   const p = Notification.permission;
   if (p === 'granted') return { text: '页面弹窗 + 系统通知' };
-  if (p === 'denied') return { warn: 1, text: '只在这个页面里弹窗。系统通知被浏览器关掉了，在地址栏左边的网站设置里改成允许' };
+  if (p === 'denied')
+    return { warn: 1, text: '只在这个页面里弹窗。系统通知被浏览器关掉了，在地址栏左边的网站设置里改成允许' };
   return { text: '页面弹窗；点“试一次”或打开预警时，会问你要不要允许系统通知' };
 }
 /* 试一次：和真的预警走同样的弹窗、系统通知，不进预警记录，也不交给 Cirra（她那块有自己的“试一下”）。

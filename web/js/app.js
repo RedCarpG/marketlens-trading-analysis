@@ -125,6 +125,9 @@ function stop() {
     unsub = null;
   }
   liveQ = null;
+  liveUp = 1;
+  liveMsg = 0;
+  gap = null;
   mktPill();
 }
 function start() {
@@ -137,18 +140,66 @@ function start() {
     tf,
     b => {
       /* 记下最后一笔报价的时间（代理 / Binance 推送里带 qt；模拟数据用收到的时间），交给图表前去掉 */
-      liveQ = b.qt || Date.now();
+      const now = Date.now(),
+        l = bars[bars.length - 1];
+      liveQ = b.qt || now;
       delete b.qt;
       mktPill();
-      const l = bars[bars.length - 1];
+      /* 图表库只收最后一根或更新的 */
+      if (l && b.timestamp < l.timestamp) return;
+      const miss =
+        l && cur.src != 'demo' && missedBars(tf, l.timestamp, b.timestamp, liveMsg ? now - liveMsg : Infinity);
+      liveMsg = now;
+      if (miss) gap = { to: b.timestamp, at: now, n: 0 };
       l && b.timestamp === l.timestamp ? (bars[bars.length - 1] = b) : bars.push(b);
       chart.updateData(b);
       refresh();
+      if (miss) {
+        fillGap(gap);
+        freshen();
+      }
     },
-    bars
+    bars,
+    up => {
+      liveUp = up;
+      mktPill();
+    }
   );
 }
+/* 断线、睡眠之后缺了K线：把当前周期重取一遍接上（missedBars / joinBars 在 live.js）。取不到或代理的缓存还旧就隔一会儿再取，
+   12 分钟还不行就算了（代理的缓存最长 10 分钟）。图上看着哪一段，补完还停在哪一段 */
+let gap = null;
+async function fillGap(g) {
+  const it = cur,
+    k = tf;
+  let v = null;
+  try {
+    v = await AD[it.src].history(it, k);
+  } catch (_) {}
+  if (gap !== g) return;
+  const all = joinBars(v, bars, g.to);
+  if (!all) {
+    if (Date.now() - g.at > 12 * 60e3) gap = null;
+    else setTimeout(() => gap === g && fillGap(g), [3e3, 10e3][g.n++] || 30e3);
+    return;
+  }
+  gap = null;
+  const to = chart.getVisibleRange().realTo,
+    at = to < bars.length && bars[Math.floor(to)].timestamp;
+  ALL[k] = bars = all;
+  chart.setOffsetRightDistance(RIN + RGAP);
+  chart.applyNewData(bars);
+  if (at) {
+    const i = bars.findIndex(b => b.timestamp == at);
+    if (i >= 0) chart.scrollByDistance((chart.getVisibleRange().realTo - i) * chart.getBarSpace());
+  }
+  setTimeout(legend, 30);
+  refresh();
+}
+/* loadN：换品种、换数据源时上一次的历史可能还在路上，晚到的不要，不然会把别的品种的K线画到现在这个名下 */
+let loadN = 0;
 async function load() {
+  const n = ++loadN;
   stop();
   stMsg('加载中…', 1);
   $('#st').innerHTML = '';
@@ -157,15 +208,15 @@ async function load() {
   if (cur.src == 'csv') ALL[tf] = cur.bars;
   else {
     const rs = await Promise.allSettled(TFS.map(k => AD[cur.src].history(cur, k)));
+    if (n != loadN) return;
     TFS.forEach((k, i) => {
       const v = rs[i].value;
       if (rs[i].status == 'fulfilled' && v && v.length) ALL[k] = v;
     });
     /* 没配 eToro 密钥、也没自己选过数据源：先用 Yahoo（不记成用户的选择，配好密钥后自动换回来） */
     if (!Object.keys(ALL).length && cur.src == 'etoro' && cur.srcs.yahoo && !LS.get('src.' + cur.sym)) {
-      const it = cur;
       if (!SRCOK) await loadSources();
-      if (cur != it || cur.src != 'etoro') return;
+      if (n != loadN) return;
       if (SRCOK && !SRCOK.etoro.ok) {
         cur.src = 'yahoo';
         toast('还没有配置 eToro 密钥，先用 Yahoo 的行情，期货报价约晚 10 分钟。可以在设置里换数据源', 'ml');
@@ -180,10 +231,11 @@ async function load() {
   if (!ALL[tf]) {
     stMsg(
       PROXY.has(cur.src)
-        ? `${SRCN[cur.src]} 取不到数据：检查本地代理是否在运行、该数据服务是否可用（设置 → 数据源）`
+        ? `${SRCN[cur.src]} 取不到数据：检查本地代理是否在运行、该数据服务是否可用（设置 → 数据源）。每 30 秒自动再试`
         : '无法连接实时接口：需在本地或自有服务器运行（预览页面禁止访问外部接口）'
     );
     morph($('#mx'), '');
+    if (PROXY.has(cur.src)) setTimeout(() => n == loadN && load(), 30e3);
     return;
   }
   for (const k in ALL) C[k] = ctx(k, ALL[k]);
@@ -286,7 +338,9 @@ function hdr() {
   st.querySelector('.src').textContent = ['demo', 'csv', 'history'].includes(cur.src) ? '' : SRCN[cur.src] || '';
   px.textContent = f(b.close);
   /* 涨跌额包一层 <i>：窄屏顶栏第一行放不下时只留涨跌幅（CSS 里藏掉） */
-  const ct = p ? `<small>${tf == '1d' ? '当日' : '本根'}</small> <i>${sg}${f(chg)}  </i>${sg}${((chg / p.close) * 100).toFixed(2)}%` : '';
+  const ct = p
+    ? `<small>${tf == '1d' ? '当日' : '本根'}</small> <i>${sg}${f(chg)}  </i>${sg}${((chg / p.close) * 100).toFixed(2)}%`
+    : '';
   if (c.innerHTML !== ct) c.innerHTML = ct;
   c.title = `${TFN[tf]}最新这根K线，比上一根收盘涨跌多少${tf == '1d' ? '' : '，不是今日涨跌'}`;
   c.style.color = chg > 0 ? 'var(--up)' : chg < 0 ? 'var(--dn)' : 'var(--mu)';
@@ -304,12 +358,14 @@ function setLive(v) {
   mktPill();
 }
 /* ===== 行情状态（顶栏价格右侧的小标签）：现在看到的是实时报价，还是已经休市 / 不是实时 =====
-   - 实时开着：按最后一笔报价的时间判断。2 分钟内有报价 → “实时 · 交易中”；超过 2 分钟没有新报价 → “休市 · 最后报价 …”
+   - 实时开着：按最后一笔报价的时间判断。2 分钟内有报价 → “实时 · 交易中”；超过 2 分钟没有新报价 → “休市 · 最后报价 …”；连接断了 → “连接断了 · 正在重连”
      （休市时订阅只会收到一笔旧报价，代理把报价自带的时间一起推过来，所以一连上就能判断）；刚连上还没收到 → “连接中”。
    - 实时关着：看已加载的 15 分钟K线，最后一根结束已超过 30 分钟 → “休市 · 最后K线 …”，否则 → “非实时”（点“实时”接收报价）。
      Binance（加密货币全天交易）不判休市；模拟、CSV 另标。每秒刷新一次 */
 let liveQ = null,
-  liveAt = 0;
+  liveAt = 0,
+  liveUp = 1,
+  liveMsg = 0;
 function mktPill() {
   const el = $('#mkt');
   if (!el || !cur) return;
@@ -331,7 +387,14 @@ function mktPill() {
   else if (live && unsub) {
     /* Yahoo 期货报价本身约延迟 10 分钟，判断休市的间隔放宽到 20 分钟 */
     const lag = cur.src == 'yahoo' ? 20 * 60e3 : 120e3;
-    if (liveQ == null)
+    if (!liveUp)
+      [k, txt, tip] = [
+        'off',
+        '连接断了 · 正在重连',
+        '实时行情的连接断了，正在自动重连，连上前价格不更新、页面里的提醒也不响' +
+          (PROXY.has(cur.src) ? '。一直连不上时，看看 MarketLens 是不是退出了' : ''),
+      ];
+    else if (liveQ == null)
       [k, txt, tip] =
         now - liveAt > 15e3
           ? ['off', '暂无报价', '已连接实时行情，但还没收到报价']
