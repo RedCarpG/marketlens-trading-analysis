@@ -68,6 +68,7 @@ function refresh() {
         }
       });
   morph(pane('an'), m ? anPanel(m) : '<div class="empty">已收盘K线不足 60 根，无法分析</div>');
+  posSync();
   /* 宽屏：“位置”摘要在页面底部那一行（#sum），面板收着也看得见；窄屏在分析页最上面（anPanel 里） */
   morph($('#sum'), m && WIDE() ? posCard(m) : '');
   if (hasTr()) morph(pane('tr'), trPanel());
@@ -162,7 +163,7 @@ ${m.why.length ? more(`评分怎么来的（${m.why.length} 条）`, `<ul class=
 <div class="lbl" style="margin-top:10px">多周期结论</div><div class="chain">${ch}</div>
 ${evRisk()}
 </section>`
-      : entCard(m) + (WIDE() ? '' : posCard(m));
+      : exBlock(m) + entCard(m) + szBlock(m) + (WIDE() ? '' : posCard(m));
   return `${hero}
 ${blk('lv', `<span title="${tf} 和更大周期的价位，每行写着来自哪些周期">关键价位</span>`, keys, chip('far', '全画到图上'))}
 ${blk('sc', `价格行为情景 <span class="mu">${tf} · 评分供参考</span>`, scn + (HERO_SCORE ? '' : scoreRow), chip('pl', '图上') + '<button class="chip" id="btgo" title="用当前品种的历史K线回测情景、信号和评分（B）">回测</button>', 0)}
@@ -624,6 +625,7 @@ function initPanel() {
     }
     if (q('#btgo')) return openBacktest();
     if (q('#evr')) return loadEvents(), loadNews(1);
+    if (posClick(q)) return;
     if (q('#aia')) return aiAsk();
     if (q('#aic')) return aiCopy();
     if (q('#aiv')) return aiView();
@@ -653,6 +655,8 @@ function initPanel() {
     LS.set('alerts', AL);
     alKey = '';
   });
+  /* 买多少：边填边算（position-ui.js） */
+  el.addEventListener('input', e => posInput(e.target));
   /* 我画的线：输入框里按回车就加 */
   el.addEventListener('keydown', e => {
     if (e.key == 'Enter' && e.target.id == 'mlp') mlAddInput();
