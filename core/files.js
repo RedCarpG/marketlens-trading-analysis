@@ -23,6 +23,7 @@ const FILES = [
   'study',
   'aipack',
   'aiscore',
+  'range',
   'summary',
   'entrylog',
 ];
