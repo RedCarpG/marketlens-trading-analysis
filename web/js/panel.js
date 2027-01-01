@@ -164,6 +164,7 @@ ${evRisk()}
 </section>`
       : entCard(m) + (WIDE() ? '' : posCard(m));
   return `${hero}
+${rgBlock()}
 ${blk('lv', `<span title="${tf} 和更大周期的价位，每行写着来自哪些周期">关键价位</span>`, keys, chip('far', '全画到图上'))}
 ${blk('sc', `价格行为情景 <span class="mu">${tf} · 评分供参考</span>`, scn + (HERO_SCORE ? '' : scoreRow), chip('pl', '图上') + '<button class="chip" id="btgo" title="用当前品种的历史K线回测情景、信号和评分（B）">回测</button>', 0)}
 ${HERO_SCORE && m.why.length ? blk('why', `评分说明 <span class="n">${m.why.length}</span>`, `<ul class="why">${m.why.map(w => `<li>${w}</li>`).join('')}</ul>`, '', 0) : ''}
@@ -381,6 +382,48 @@ function volBlock() {
   return `<div class="volst"><div class="vt">${volText(v, { T: tf, dp: cur.p })}</div>
 <div class="vbar" title="左边是最小，右边是最大"><i style="left:${((v.below / v.n) * 100).toFixed(1)}%"></i></div>
 ${more('怎么比的', `和它之前 ${v.n} 根已收盘K线（${fmt(tf, v.from)} 起）的 ATR(14) 比，其中 ${v.below} 根比它小。只说波动大小，不说方向。`)}</div>`;
+}
+/* 接下来大概走多远（SPEC 3.3.28）：之后 1 小时、4 小时、5 小时，八成的时候价格不会走出的范围，和倒回去照做一遍的命中数。
+   计算在 core/range.js；看哪个周期这一块都一样，图上的框只在 1 小时周期画（4 小时只看一根，框和那根K线重在一起，看不出来）。已收盘K线没变就不重算 */
+let rgMemo = {};
+function rgAll() {
+  if (cur.src == 'csv') return [];
+  return Object.keys(RG_OK).flatMap(T => {
+    if (!ALL[T] || !ALL[T].length) return [];
+    const b = closed(T, ALL[T]),
+      k = [cur.sym, cur.src, b.length, b.length ? b[b.length - 1].timestamp + ':' + b[b.length - 1].close : 0].join('|');
+    if (!rgMemo[T] || rgMemo[T].k !== k) rgMemo[T] = { k, v: rgNow(b, T) };
+    return rgMemo[T].v.filter(r => r.end > Date.now()); // 早该有新K线了却没有的，不拿旧的充数
+  });
+}
+function rgBlock() {
+  const rs = rgAll().sort((a, b) => a.end - b.end || a.h - b.h);
+  if (!rs.length) return '';
+  const f = v => v.toFixed(cur.p),
+    now = Date.now(),
+    t = ts => (new Date(ts).toDateString() == new Date(now).toDateString() ? evTime(ts) : fmt('1h', ts)),
+    rows = rs
+      .map(r => {
+        const seen = ALL[r.tf].slice(r.i + 1),
+          out = seen.some(b => b.high > r.px + r.r80)
+            ? '已经走到上面去了'
+            : seen.some(b => b.low < r.px - r.r80)
+              ? '已经走到下面去了'
+              : '';
+        return `<div class="rgr" title="从上一根${TFN[r.tf]}K线的收盘 ${f(r.px)} 算起，上下各 ${f(r.r80)}"><span class="rn"><b>${t(r.end)} 前</b><small>${r.h == 1 ? `这一根 ${TFN[r.tf]}K线` : `之后 ${r.h} 根 ${TFN[r.tf]}K线`}</small></span><span class="rv"><b>${f(r.px - r.r80)} – ${f(r.px + r.r80)}</b><small>${out ? `<em>${out}</em>` : `一半的时候不超过 ±${f(r.r50)}`}</small></span></div>`;
+      })
+      .join(''),
+    end = Math.max(...rs.map(r => r.end)),
+    ev = ((typeof EV != 'undefined' && EV && EV.events) || []).filter(e => evHot(e) && e.ts > now && e.ts < end).sort((a, b) => a.ts - b.ts)[0];
+  return blk(
+    'rg',
+    `接下来大概走多远 <span class="mu">八成的时候在这之间</span>`,
+    `${rows}
+${ev ? `<div class="rgw">${evTime(ev.ts)} 公布${esc(evName(ev))}，可能走得比这远</div>` : ''}
+<div class="mu sm">只说能走多远，不说往哪边走。</div>
+${more('准不准、怎么算的', `倒回去用同一个办法逐次照做：${rs.map(r => `${r.h} 根 ${TFN[r.tf]}K线，${r.hn} 次里 ${r.hit} 次在范围内（${Math.round((r.hit / r.hn) * 100)}%）`).join('；')}。<br>先看最近波动多大，再按钟点调整（同一个钟点平常有多活跃），宽窄用这个品种自己最近的结果定。范围算的是最高和最低都没走出去，没把公布数据算进去。另外六个品种上检验过，比只看 ATR 准；日线没过检验，所以不写。`)}`,
+    tf == '1h' ? chip('rg', '图上') : ''
+  );
 }
 /* 交易时段（分析页最下面一块）：现在是哪个时段、各时段平常的波幅。时段按 UTC 划分（core/context.js 的 SESS）。
    波幅用已加载的 1 小时K线算（没有时用 15 分钟）：每天每个时段里最高价减最低价，再取平均；旁边写它相当于几个日线 ATR。

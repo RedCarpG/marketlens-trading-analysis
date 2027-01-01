@@ -1,5 +1,7 @@
 # MarketLens 工作续接
 
+2027-01-01：波动范围的预估（分析页“接下来大概走多远”，SPEC 3.3.29，BACKTEST 第 23 节）。1 小时、4 小时过了检验，日线没过。
+
 （2026-10-24 由 FinBot 更名为 MarketLens；本地目录同日改为 X:\Project\MarketLens，浏览器本地偏好键前缀改为 marketlens. 并自动迁移旧的 finbot.*）
 
 更新：2026-12-30。最近一轮（12-24 到 12-30，PR #3 到 #15，都已合进 main）：

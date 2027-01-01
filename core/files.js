@@ -15,6 +15,7 @@ const FILES = [
   'alertrules',
   'alertlog',
   'context',
+  'range',
   'review',
   'rules',
   'money',
@@ -23,7 +24,6 @@ const FILES = [
   'study',
   'aipack',
   'aiscore',
-  'range',
   'summary',
   'entrylog',
 ];

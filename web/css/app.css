@@ -2915,6 +2915,28 @@ button.jtag.on {
   transform: translate(-50%, -50%);
   transition: left 0.6s var(--ease);
 }
+/* 接下来大概走多远：一档一行——到几点、范围；走出去了用提醒色写一句 */
+.rgr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 5px 0;
+  font-variant-numeric: tabular-nums;
+}
+.rgr small {
+  display: block;
+  color: var(--mu);
+  font-size: var(--f1);
+  font-weight: 400;
+}
+.rgr .rv {
+  text-align: right;
+}
+.rgr em,
+.rgw {
+  color: var(--warn, #c98a1b);
+  font-style: normal;
+}
 /* 交易时段：一个时段一行——圆点（和图上底色同色）、名字和钟点、平均波幅；现在所在的时段垫淡底 */
 .ssn {
   margin-bottom: 4px;
