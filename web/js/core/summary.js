@@ -69,7 +69,8 @@ function describeState(o) {
 
 /* 入场条件（页面分析页最上面那张“条件单”用，2026-12-29）。用户做中短期，按“先趋势、再位置、再K线信号”的顺序看，
    这里把现有规则的结果排成这三项，各自是 ok（满足）/ wait（还在等）/ no（现在不看），不加新的判断：
-     trend   大周期给出的方向：analyzeMTF 的 want（周线为准，日线和它相反算冲突）。没有方向或冲突 → no，后两项也都是 no
+     trend   大周期给出的方向：analyzeMTF 的 want（周线为准，日线和它相反算冲突）。没有方向或冲突 → no，后两项也都是 no；
+             against：本周期自己的方向正好和它相反（只用来提醒，不影响满足几项）
      place   价格回到顺方向一侧最近的关键价位（做多看下方支撑，做空看上方阻力，isKey 的那些）不到 ENTRY_NEAR 个 ATR → ok；
              更远 → wait；那一侧没有关键价位 → no
      candle  scenarios 在价位上找到了同方向、仍有效（已触发，没止损没到目标）的触发K线 → ok，这时 place 用它所在的价位、也算 ok；
@@ -96,7 +97,13 @@ function entryCheck(o) {
     near = !!hit || (!!lv && Math.abs(l.p - px) / x <= ENTRY_NEAR),
     g = hit && hit.g,
     steps = {
-      trend: { ok: want ? 'ok' : 'no', want, conflict: !!m.conf, chain: m.chain },
+      trend: {
+        ok: want ? 'ok' : 'no',
+        want,
+        conflict: !!m.conf,
+        against: !!want && !!m.t.ok && m.t.bias === -want,
+        chain: m.chain,
+      },
       place: { ok: !want || !lv ? 'no' : near ? 'ok' : 'wait', lv },
       candle: { ok: g ? 'ok' : want && near ? 'wait' : 'no', trig: g || null },
     };

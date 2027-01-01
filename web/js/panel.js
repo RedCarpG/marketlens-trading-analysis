@@ -218,7 +218,7 @@ function entCard(m) {
       e.n == 3
         ? '三项都满足'
         : !e.want
-          ? '大周期没有方向，现在不看'
+          ? `${trend.conflict ? '大周期互相打架' : '大周期没有方向'}，现在不看`
           : `满足 ${e.n} 项，${place.ok == 'no' ? '现在不看' : '还在等'}`,
     ic = { ok: '✓', wait: '等', no: '—' },
     step = (i, name, s, t, sub, attr = '') =>
@@ -246,7 +246,8 @@ function entCard(m) {
 ${tfl ? `<p class="etl" title="按各周期的 EMA20 / EMA50 判断，只说方向。上面的“满足几项”还要看位置和K线信号">${tfl}</p>` : ''}
 <div class="ehd"><span class="lbl">${TFN[tf]} · ${side}的条件</span></div>
 <div class="ebig"><b>${e.n} / 3</b><span>${head}</span></div>
-<p class="mu sm enote" title="黄金、比特币的日线、4 小时、1 小时回测，见 docs/BACKTEST.md 第 20 节">历史上三项凑齐后入场，不比随便入场好。当检查清单用，不是买卖建议。</p>
+${trend.against ? `<p class="ewarn" title="上面三项里的“趋势”看的是更大的周期，不看${TFN[tf]}自己">注意：${TFN[tf]}自己现在${BT[-e.want]}，和${side}的方向相反</p>
+` : ''}<p class="mu sm enote" title="黄金、比特币的日线、4 小时、1 小时回测，见 docs/BACKTEST.md 第 20 节">历史上三项凑齐后入场，不比随便入场好。当检查清单用，不是买卖建议。</p>
 ${step(0, '趋势', trend, trend.want ? `大周期${BT[trend.want]}` : trend.conflict ? '大周期互相打架' : '大周期没有方向', chain ? `${chain}。${trend.want ? `只看${side}的机会` : '先不做'}` : '没有更大周期的数据，只按本周期看')}
 ${step(
   1,
@@ -285,7 +286,11 @@ ${step(
   g && sci >= 0 ? ` data-key="${sck}" data-sc="${sci}" title="点一下定位到这根K线"` : ''
 )}
 <div class="eaux"><span class="lbl">指标 · 只作辅助，不计入上面三项</span><div>${aux.map(c => `<span>${c}</span>`).join('')}</div></div>
-<div class="epl${pl ? '' : ' none'}" title="${pl ? '规则按触发的那根K线算出来的参考价：入场 = 那根K线的收盘，止损 = 它的极值或价位外 0.25 ATR，目标 = 下一个反向关键价位（不足 1 倍风险时用 2 倍风险）' : '三项都满足时，这里写规则算出的入场、止损、目标'}">${cell('入场参考', pl ? f(pl.entry) : '—')}${cell('止损', pl ? f(pl.stop) : '—')}${cell('目标', pl ? f(pl.tgt) : '—')}${cell('盈亏比', pl ? '1 : ' + pl.rr.toFixed(1) : '—')}</div>
+${
+  pl
+    ? `<div class="epl" title="规则按触发的那根K线算出来的参考价：入场 = 那根K线的收盘，止损 = 它的极值或价位外 0.25 ATR，目标 = 下一个反向关键价位（不足 1 倍风险时用 2 倍风险）">${cell('入场参考', f(pl.entry))}${cell('止损', f(pl.stop))}${cell('目标', f(pl.tgt))}${cell('盈亏比', '1 : ' + pl.rr.toFixed(1))}</div>`
+    : '<p class="eplno">三项都满足后，这里才会算出参考的入场、止损和目标</p>'
+}
 </section>
 `;
 }
@@ -449,6 +454,7 @@ ${
     )
     .join('') || `<div class="empty">${cur.sym} 还没有自己画的线</div>`
 }
+${lines.length && !AL.on ? '<div class="mloff"><span>预警没开，到了这些价位不会响</span><button class="chip" data-al-on>打开预警</button></div>' : ''}
 ${more('什么时候响', '按品种记在这个浏览器里，换周期也在。价格走到线的 ±0.15 ATR（按当前周期的 ATR）时提醒一次，离开 0.5 ATR 以后再回来才会再提醒；加线时价格已经在线上的，这一次不提醒。预警关着时线照样画，只是不响；也可以按住 Alt 直接在图上点。')}`
           ),
     /* 预警记录：按类型筛，价位类的补一句之后怎样了 */

@@ -209,7 +209,7 @@ export interface EntryCheck {
   want: Bias;
   /** 三项各满足没有：ok 满足、wait 还差一点、no 没有。place.lv 是最近的（或触发的）关键价位，candle.trig 是触发K线。 */
   steps: {
-    trend: { ok: 'ok' | 'no'; want: Bias; conflict: boolean; chain: Mtf['chain'] };
+    trend: { ok: 'ok' | 'no'; want: Bias; conflict: boolean; against: boolean; chain: Mtf['chain'] };
     place: { ok: 'ok' | 'wait' | 'no'; lv: { price: number; tfs: Tf[]; touch: number; atr: number } | null };
     candle: { ok: 'ok' | 'wait' | 'no'; trig: EntryTrig | null };
   };

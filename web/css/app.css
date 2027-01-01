@@ -3933,8 +3933,29 @@ button.est:hover .et,
 .epl b {
   font-size: 15px;
 }
-.epl.none b {
+.eplno {
+  margin: 0;
+  padding: 9px 13px;
+  border: 1px dashed var(--bd);
+  border-radius: var(--r);
   color: var(--mu);
+  font-size: var(--f2);
+}
+.ewarn {
+  margin: 0 0 8px;
+  color: var(--warn);
+  font-weight: 600;
+  line-height: 1.5;
+}
+/* 有自己画的线、但预警总开关关着 */
+.mloff {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--warn);
+  font-size: var(--f2);
 }
 .enote {
   margin: 0 0 10px;
