@@ -15,6 +15,7 @@ const FILES = [
   'alertrules',
   'alertlog',
   'context',
+  'range',
   'review',
   'rules',
   'money',

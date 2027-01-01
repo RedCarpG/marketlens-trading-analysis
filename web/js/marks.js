@@ -28,6 +28,7 @@ const MKN = {
   en: '入场条件',
   ev: '经济事件',
   ss: '交易时段',
+  rg: '接下来大概走多远',
 };
 /* 交易时段底色的三种颜色（亚洲 / 欧洲 / 美国），面板里“交易时段”块的圆点也用；和涨跌色、交易的蓝橙都错开 */
 const SESSC = { asia: '#6f7ce8', eu: '#2fa8c2', us: '#d49a3a' };
@@ -44,6 +45,7 @@ const SW = {
   tr: '<path d="M5 2l4 7H1z" style="fill:var(--tb)"/><path d="M7 5h15" style="stroke:var(--tb);stroke-width:2"/>',
   ev: '<path d="M8 0v10" style="stroke:var(--mu);stroke-dasharray:1.5 2;stroke-width:1.2"/><rect x="2" y="5.5" width="12" height="4.5" rx="1.5" style="fill:none;stroke:var(--mu);stroke-width:1.1"/>',
   ss: `<rect width="7" height="10" style="fill:${SESSC.asia};opacity:.45"/><rect x="7.5" width="6" height="10" style="fill:${SESSC.eu};opacity:.45"/><rect x="14" width="8" height="10" style="fill:${SESSC.us};opacity:.45"/>`,
+  rg: '<path d="M3 1v8" style="stroke:var(--mu);stroke-width:2"/><rect x="7" y="1" width="14" height="8" rx="1.5" style="fill:var(--ac);opacity:.3"/>',
 };
 /* 点击“近期信号”时自动打开的相关指标 */
 const SIGIND = {
@@ -398,6 +400,25 @@ function regOverlays() {
         ignoreEvent: true,
       },
     ];
+  });
+  /* 接下来大概走多远（core/range.js）：从算起的那根收盘往右 h 根的一个框，外框是八成的范围，里面深一点的是一半的范围 */
+  ov('fbRange', 2, ({ overlay, bounding, barSpace, xAxis, yAxis }) => {
+    const e = overlay.extendData,
+      hb = barSpace.halfGapBar || 3,
+      x = xAxis.convertToPixel(e.i) + hb,
+      x2 = xAxis.convertToPixel(e.i + e.h) + hb;
+    if (x >= bounding.width || x2 <= 0) return [];
+    const box = (r, a, line) => {
+      const y1 = yAxis.convertToPixel(e.px + r),
+        y2 = yAxis.convertToPixel(e.px - r);
+      return {
+        type: 'rect',
+        attrs: { x, y: y1, width: x2 - x, height: y2 - y1 },
+        styles: { style: line ? 'stroke_fill' : 'fill', color: e.color + a, borderColor: e.color + 'a0', borderSize: 1 },
+        ignoreEvent: true,
+      };
+    };
+    return [box(e.r80, '1c', 1), box(e.r50, '26', 0)];
   });
   /* 圆点：高亮信号时标出指标上的触发点（如 MACD 柱转正处、RSI 回升处、EMA 金叉处），外圈半透明 */
   ov('fbDot', 2, ({ overlay, coordinates }) => {
@@ -791,6 +812,7 @@ function barIdx(ts) {
 function drawMarks(m) {
   lastM = m;
   sessMark();
+  rangeMark();
   const f = v => v.toFixed(cur.p),
     items = [],
     labs = [],
@@ -1066,5 +1088,23 @@ function sessMark() {
       a: DARK[theme] ? '18' : '16',
       segs: sessBands(bars).map(g => ({ ...g, n: SESS.find(s => s.k == g.k).s })),
     },
+  });
+}
+/* 接下来大概走多远：只在 1 小时周期画之后 5 根那一档（只看一根的，框和正在走的K线重在一起）。分析页的那一块用同一份数（panel.js 的 rgAll） */
+let rgSig = '';
+function rangeMark() {
+  const r = MK.rg && bars.length && cur.src != 'csv' ? rgAll().find(q => q.tf == tf && q.h > 1) : null,
+    sig = r ? [cur.sym, cur.src, tf, bars.length, r.i, r.px, r.r80, theme].join('|') : '';
+  if (sig === rgSig) return;
+  rgSig = sig;
+  chart.removeOverlay({ groupId: 'rg' });
+  if (!r) return;
+  chart.createOverlay({
+    name: 'fbRange',
+    groupId: 'rg',
+    lock: true,
+    zLevel: -1,
+    points: [{ timestamp: bars[r.i].timestamp, value: r.px }],
+    extendData: { i: r.i, h: r.h, px: r.px, r50: r.r50, r80: r.r80, color: cssv('--ac') },
   });
 }

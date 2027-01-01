@@ -26,7 +26,7 @@ let chart,
      信号的小三角（不写字）、还没公布的重要事件。其余的价位、前高前低、已平仓的交易、信号的字、情景默认不画，在“标注”菜单里打开
      （各项的意思见 marks.js 的 MKN；存过旧选择的浏览器怎么处理见 config.js 的 UIV） */
   theme = LS.get('theme', 'dark'),
-  MK = { sr: 1, far: 0, hl: 0, tr: 1, trc: 0, ar: 1, at: 0, pl: 0, en: 1, ev: 1, ...LS.get('marks', {}) },
+  MK = { sr: 1, far: 0, hl: 0, tr: 1, trc: 0, ar: 1, at: 0, pl: 0, en: 1, ev: 1, rg: 1, ...LS.get('marks', {}) },
   /* PCOL：右侧面板收起成图标条；WCOL：左侧自选收起成竖窄条（都记在本地）；FOCUS：专注模式（只看K线，不记） */
   PCOL = LS.get('pnCol', 0),
   /* 自选第一次打开时先收着（宽屏、窄屏都是），不盖K线；点顶栏的品种名展开。收着时不再留左边那条竖窄条 */
@@ -286,7 +286,9 @@ function hdr() {
   st.querySelector('.src').textContent = ['demo', 'csv', 'history'].includes(cur.src) ? '' : SRCN[cur.src] || '';
   px.textContent = f(b.close);
   /* 涨跌额包一层 <i>：窄屏顶栏第一行放不下时只留涨跌幅（CSS 里藏掉） */
-  const ct = p ? `<small>${tf == '1d' ? '当日' : '本根'}</small> <i>${sg}${f(chg)}  </i>${sg}${((chg / p.close) * 100).toFixed(2)}%` : '';
+  const ct = p
+    ? `<small>${tf == '1d' ? '当日' : '本根'}</small> <i>${sg}${f(chg)}  </i>${sg}${((chg / p.close) * 100).toFixed(2)}%`
+    : '';
   if (c.innerHTML !== ct) c.innerHTML = ct;
   c.title = `${TFN[tf]}最新这根K线，比上一根收盘涨跌多少${tf == '1d' ? '' : '，不是今日涨跌'}`;
   c.style.color = chg > 0 ? 'var(--up)' : chg < 0 ? 'var(--dn)' : 'var(--mu)';
@@ -514,6 +516,7 @@ function init() {
     en: '条件单里那次触发：圈出K线，画止损到目标',
     ev: '非农、CPI、FOMC 等的公布时间',
     ss: '亚洲、欧洲、美国时段的底色（15m、1h）',
+    rg: '最新K线右边的框：八成的时候走不出去（1h）',
   };
   $('#mks').innerHTML =
     '<div class="mh">图上标注</div>' +
