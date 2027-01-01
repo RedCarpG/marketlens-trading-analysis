@@ -255,6 +255,19 @@ test('entryCheck：大周期冲突或没有方向时三项都不看；K线不够
   }
   assert.equal(entryCheck({ tf: '1d', m: null, px: 1 }), null);
 });
+test('entryCheck：本周期自己的方向和大周期相反时标 against，不影响满足几项', () => {
+  const a = analyzeCandles('1d', all),
+    go = (want, bias, ok = 1, conf = 0) =>
+      entryCheck({ ...a, m: { ...a.m, conf, want, sc: [], t: { ...a.m.t, bias, ok } } });
+  assert.equal(go(1, -1).steps.trend.against, true);
+  assert.equal(go(-1, 1).steps.trend.against, true);
+  assert.equal(go(1, 1).steps.trend.against, false);
+  assert.equal(go(1, 0).steps.trend.against, false); // 震荡不算相反
+  assert.equal(go(0, -1).steps.trend.against, false); // 大周期没方向
+  assert.equal(go(1, -1, 1, 1).steps.trend.against, false); // 冲突时本来就不看
+  assert.equal(go(1, -1, 0).steps.trend.against, false); // K线不足
+  assert.equal(go(1, -1).n, go(1, 1).n);
+});
 test('entryCheck：价位离得远是 wait，回到 ENTRY_NEAR 个 ATR 以内、还没有触发K线时位置 ok、K线 wait', () => {
   const a = analyzeCandles('1d', all),
     x = a.m.t.a.a,

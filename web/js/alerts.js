@@ -80,7 +80,7 @@ function evalAlerts(m) {
       alFire(s.text, s.kind, s.say, s.ck);
     });
 }
-/* 发出提醒：页面右下角弹出提示 + 系统通知（已授权时）+ 记入预警记录 + 交给桌宠 Cirra（勾选了这一类时，见 cirra.js）；
+/* 发出提醒：页面左下角弹出提示 + 系统通知（已授权时）+ 记入预警记录 + 交给桌宠 Cirra（勾选了这一类时，见 cirra.js）；
    不在预警页时“预警”标签计未读。say 为给 Cirra 念的短句（没有时念 text），ck 为交给她的类型（决定表情，默认同 kind）。
    ex：go 点弹窗或系统通知时切到哪个周期的分析页；其余是记录里多带的东西——tf 不是当前周期时另给，ty 记录的类型（不给时从 ck 推出来），价位类另给 lp 价位、atr 当时的 ATR，之后用来判定怎样了 */
 let alSeq = 0;
@@ -147,10 +147,10 @@ async function alTest() {
     alTry = t;
     alRedraw();
   };
-  if (!n) return say(`右下角弹了一条；${bad}，页面不在眼前时你会错过。`);
-  say('右下角弹了一条，系统通知正在发…');
-  n.onshow = () => say('右下角弹了一条，系统通知也发出去了。没看到或没听到声音，检查电脑的通知设置和勿扰模式。');
-  n.onerror = () => say('右下角弹了一条；系统通知没发出去，检查电脑的通知设置。');
+  if (!n) return say(`左下角弹了一条；${bad}，页面不在眼前时你会错过。`);
+  say('左下角弹了一条，系统通知正在发…');
+  n.onshow = () => say('左下角弹了一条，系统通知也发出去了。没看到或没听到声音，检查电脑的通知设置和勿扰模式。');
+  n.onerror = () => say('左下角弹了一条；系统通知没发出去，检查电脑的通知设置。');
 }
 /* 点提醒：还在看这个品种时，切到那个周期、展开分析页（条件单在最上面） */
 const alGo = (sym, T) => () => {
@@ -268,6 +268,8 @@ function mlAdd(p) {
   const r = addLine(myLines(), p, Date.now(), cur.p);
   if (!r.added) return toast(r.reason, 'ml'), false;
   mlSave(r.lines);
+  /* 总开关关着时线照样画，但不会响：当场说一声，免得以为加好了就会提醒 */
+  if (!AL.on) toast('线加好了，但预警没开，到价不会响。点这里打开', 'ml', () => setAlertsOn(1));
   return true;
 }
 function mlDel(id) {

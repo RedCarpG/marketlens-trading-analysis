@@ -3933,12 +3933,119 @@ button.est:hover .et,
 .epl b {
   font-size: 15px;
 }
-.epl.none b {
+.eplno {
+  margin: 0;
+  padding: 9px 13px;
+  border: 1px dashed var(--bd);
+  border-radius: var(--r);
   color: var(--mu);
+  font-size: var(--f2);
+}
+.ewarn {
+  margin: 0 0 8px;
+  color: var(--warn);
+  font-weight: 600;
+  line-height: 1.5;
+}
+/* 有自己画的线、但预警总开关关着 */
+.mloff {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--warn);
+  font-size: var(--f2);
 }
 .enote {
   margin: 0 0 10px;
   line-height: 1.5;
+}
+/* 买多少、离场检查（SPEC 3.3.30） */
+.szi {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.szi small,
+.szs small {
+  color: var(--mu);
+  font-size: var(--f2);
+}
+.szi input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 3px;
+  padding: 6px 9px;
+  border: 1px solid var(--bd);
+  border-radius: var(--r);
+  background: var(--bg);
+  color: var(--tx);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.szi input:focus {
+  outline: none;
+  border-color: var(--ac);
+}
+.szs,
+.exs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+.szno {
+  margin: 8px 0;
+  color: var(--mu);
+}
+.szno.warn,
+.szl .w {
+  color: var(--warn);
+}
+.szr b {
+  display: block;
+  font-size: 20px;
+  font-weight: 700;
+}
+.szl {
+  margin: 6px 0 8px;
+  padding: 0;
+  list-style: none;
+  line-height: 1.65;
+}
+.exl {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 10px;
+}
+.exi {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 8px;
+}
+.exi i {
+  font-style: normal;
+  font-weight: 800;
+  text-align: center;
+  color: var(--mu);
+}
+.exi.ok i {
+  color: var(--up);
+}
+.exi.warn i,
+.exi.warn b {
+  color: var(--warn);
+}
+.exi b {
+  display: block;
+  font-weight: 600;
+}
+.exi small {
+  color: var(--mu);
+  font-size: var(--f2);
 }
 /* 交易页每笔下面的“入场时”一行（SPEC 3.3.24） */
 .enl {

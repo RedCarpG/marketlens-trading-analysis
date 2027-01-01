@@ -17,6 +17,7 @@ const FILES = [
   'context',
   'review',
   'rules',
+  'position',
   'money',
   'demo',
   'backtest',
